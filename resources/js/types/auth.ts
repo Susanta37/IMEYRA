@@ -1,7 +1,18 @@
+export type ShopSummary = {
+    id: number;
+    name: string;
+    slug: string;
+    city: string;
+    status?: 'pending_approval' | 'active' | 'suspended' | 'rejected';
+};
+
 export type User = {
     id: number;
     name: string;
     email: string;
+    phone?: string | null;
+    current_shop_id?: number | null;
+    is_active?: boolean;
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
@@ -11,7 +22,10 @@ export type User = {
 };
 
 export type Auth = {
-    user: User;
+    user: User | null;
+    roles?: string[];
+    currentShop?: ShopSummary | null;
+    shops?: ShopSummary[];
 };
 
 export type Passkey = {
