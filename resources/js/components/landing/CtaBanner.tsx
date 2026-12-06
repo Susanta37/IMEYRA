@@ -1,0 +1,54 @@
+import { Link } from '@inertiajs/react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+/**
+ * Final high-impact dark slate-950 conversion banner.
+ */
+export function CtaBanner() {
+    return (
+        <section className="bg-white pb-20 sm:pb-24">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 px-6 py-14 text-center shadow-xl sm:px-12 sm:py-20">
+                    {/* Ambient glow */}
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-indigo-600/25 blur-3xl"
+                    />
+
+                    <div className="relative mx-auto max-w-2xl">
+                        <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-3.5 py-1 text-xs font-medium text-slate-300">
+                            <ShieldCheck className="size-3.5 text-emerald-400" />
+                            Zero data loss • Guided IMEI stock import
+                        </div>
+
+                        <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+                            Ready to upgrade your mobile shop?
+                        </h2>
+                        <p className="mx-auto mt-4 max-w-xl text-base text-slate-300">
+                            Launch your digital IMEI ledger, GST billing desk,
+                            and automated WhatsApp repair lab in under two
+                            minutes.
+                        </p>
+
+                        <div className="mt-8 flex flex-col items-center justify-center gap-3">
+                            <Button
+                                asChild
+                                size="lg"
+                                className="h-12 rounded-lg bg-indigo-600 px-8 text-sm font-semibold text-white shadow-[0_0_32px_rgba(79,70,229,0.55)] hover:bg-indigo-500"
+                            >
+                                <Link href="/onboarding">
+                                    Start Shop Onboarding
+                                    <ArrowRight className="size-4" />
+                                </Link>
+                            </Button>
+                            <span className="text-xs text-slate-400">
+                                14-day full-feature trial • Cancel anytime
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
