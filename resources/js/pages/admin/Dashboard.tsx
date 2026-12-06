@@ -1,14 +1,14 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
+    Building2,
     CheckCircle2,
     Clock,
-    LogOut,
-    ShieldCheck,
+    CreditCard,
+    Search,
     Store,
     XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
-import { BrandLogo } from '@/components/landing/BrandLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +28,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { logout } from '@/routes';
+import { cn } from '@/lib/utils';
+import { dashboard as adminDashboard } from '@/routes/admin';
 
 interface AdminShopRow {
     id: number;
@@ -52,25 +53,74 @@ interface AdminShopRow {
     };
 }
 
+interface AdminPlanRow {
+    id: number;
+    name: string;
+    slug: string;
+    price_monthly: number;
+    price_yearly: number;
+    max_shops: number;
+    requires_admin_approval: boolean;
+    shops_count: number;
+    is_active: boolean;
+}
+
 interface AdminDashboardProps {
     shops: AdminShopRow[];
+    plans: AdminPlanRow[];
+    statusFilter?: string;
     stats: {
+        total: number;
         pending: number;
         active: number;
         rejected: number;
     };
 }
 
+function formatInr(amount: number): string {
+    return new Intl.NumberFormat('en-IN').format(amount);
+}
+
 /**
- * Super Admin tenant queue for approving or rejecting shop onboarding requests.
+ * Super Admin Dashboard rendered inside AdminSidebarLayout with dark & light theme support.
  */
-export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
+export default function AdminDashboard({
+    shops,
+    plans,
+    statusFilter = 'all',
+    stats,
+}: AdminDashboardProps) {
     const { flash } = usePage().props;
+    const [activeFilter, setActiveFilter] = useState<string>(statusFilter);
+    const [searchQuery, setSearchQuery] = useState('');
     const [rejectingShop, setRejectingShop] = useState<AdminShopRow | null>(
         null,
     );
     const [rejectionReason, setRejectionReason] = useState('');
     const [submittingId, setSubmittingId] = useState<number | null>(null);
+
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    const filteredShops = shops.filter((shop) => {
+        const matchesStatus =
+            activeFilter === 'all' || shop.status === activeFilter;
+
+        if (!matchesStatus) {
+            return false;
+        }
+
+        if (normalizedQuery === '') {
+            return true;
+        }
+
+        return (
+            shop.name.toLowerCase().includes(normalizedQuery) ||
+            shop.city.toLowerCase().includes(normalizedQuery) ||
+            shop.owner.name.toLowerCase().includes(normalizedQuery) ||
+            shop.owner.email.toLowerCase().includes(normalizedQuery) ||
+            (shop.owner.phone?.toLowerCase().includes(normalizedQuery) ?? false)
+        );
+    });
 
     const handleApprove = (shopId: number) => {
         setSubmittingId(shopId);
@@ -106,206 +156,332 @@ export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
         );
     };
 
+    const filterTabs = [
+        { key: 'all', label: 'All Shops', count: stats.total },
+        {
+            key: 'pending_approval',
+            label: 'Pending Approval',
+            count: stats.pending,
+        },
+        { key: 'active', label: 'Active', count: stats.active },
+        { key: 'rejected', label: 'Rejected', count: stats.rejected },
+    ];
+
     return (
         <>
-            <Head title="Super Admin — Shop Approvals" />
+            <Head title="Admin Dashboard" />
 
-            <div className="min-h-screen bg-slate-50/70 text-slate-950 antialiased">
-                <header className="border-b border-slate-200 bg-white">
-                    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-                        <div className="flex items-center gap-3">
-                            <Link href="/">
-                                <BrandLogo />
-                            </Link>
-                            <Badge className="border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-50">
-                                <ShieldCheck className="size-3" />
-                                Super Admin
-                            </Badge>
-                        </div>
-
-                        <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        >
-                            <Link href={logout()} method="post" as="button">
-                                <LogOut className="size-3.5" />
-                                Logout
-                            </Link>
-                        </Button>
-                    </div>
-                </header>
-
-                <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+            <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
+                {/* Page Header */}
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-                            Shop Onboarding &amp; Tenant Approvals
+                        <h1 className="text-xl font-semibold tracking-tight">
+                            Platform Tenant &amp; Approval Console
                         </h1>
-                        <p className="mt-1 text-sm text-slate-600">
-                            Review trial shops awaiting activation and monitor
-                            live retail &amp; repair tenants.
+                        <p className="text-sm text-muted-foreground">
+                            Approve pending trial shops, review GST details, and
+                            monitor active mobile retail tenants.
                         </p>
                     </div>
+                    <Badge
+                        variant="outline"
+                        className="w-fit border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    >
+                        {stats.pending} Pending Review
+                    </Badge>
+                </div>
 
-                    {flash?.status && (
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-                            {flash.status}
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <Card className="border-slate-200 bg-white text-slate-950 shadow-2xs">
-                            <CardHeader className="pb-2">
-                                <CardDescription className="flex items-center gap-1.5 text-slate-500">
-                                    <Clock className="size-4 text-amber-600" />
-                                    Pending Approval
-                                </CardDescription>
-                                <CardTitle className="text-3xl tabular-nums">
-                                    {stats.pending}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-
-                        <Card className="border-slate-200 bg-white text-slate-950 shadow-2xs">
-                            <CardHeader className="pb-2">
-                                <CardDescription className="flex items-center gap-1.5 text-slate-500">
-                                    <CheckCircle2 className="size-4 text-emerald-600" />
-                                    Active Shops
-                                </CardDescription>
-                                <CardTitle className="text-3xl tabular-nums">
-                                    {stats.active}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
-
-                        <Card className="border-slate-200 bg-white text-slate-950 shadow-2xs">
-                            <CardHeader className="pb-2">
-                                <CardDescription className="flex items-center gap-1.5 text-slate-500">
-                                    <XCircle className="size-4 text-rose-600" />
-                                    Rejected
-                                </CardDescription>
-                                <CardTitle className="text-3xl tabular-nums">
-                                    {stats.rejected}
-                                </CardTitle>
-                            </CardHeader>
-                        </Card>
+                {flash?.status && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        {flash.status}
                     </div>
+                )}
 
-                    <Card className="border-slate-200 bg-white text-slate-950 shadow-2xs">
-                        <CardHeader className="border-b border-slate-100">
-                            <CardTitle className="text-base">
-                                Registered Mobile Shops
-                            </CardTitle>
-                            <CardDescription>
-                                Approve pending trial shops to unlock POS
-                                dashboard access.
+                {/* 4 KPI Cards */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Card className="border-sidebar-border/70 shadow-2xs">
+                        <CardHeader className="pb-2">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                                <span>Pending Approvals</span>
+                                <Clock className="size-4 text-amber-500" />
                             </CardDescription>
+                            <CardTitle className="text-3xl font-semibold tabular-nums">
+                                {stats.pending}
+                            </CardTitle>
                         </CardHeader>
-                        <CardContent className="p-0">
-                            {shops.length === 0 ? (
-                                <div className="px-6 py-12 text-center text-sm text-slate-500">
-                                    No shops have completed onboarding yet.
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-slate-200">
-                                    {shops.map((shop) => (
-                                        <div
-                                            key={shop.id}
-                                            className="flex flex-col justify-between gap-4 px-6 py-4 sm:flex-row sm:items-center"
-                                        >
-                                            <div className="space-y-1">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <Store className="size-4 text-indigo-600" />
-                                                    <span className="font-semibold text-slate-950">
-                                                        {shop.name}
-                                                    </span>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className={
-                                                            shop.status ===
-                                                            'active'
-                                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                                                : shop.status ===
-                                                                    'pending_approval'
-                                                                  ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                                                  : 'border-rose-200 bg-rose-50 text-rose-700'
-                                                        }
-                                                    >
-                                                        {shop.status_label}
-                                                    </Badge>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="border-slate-200 bg-slate-50 text-slate-700"
-                                                    >
-                                                        {shop.plan.name}
-                                                    </Badge>
-                                                </div>
-                                                <p className="text-xs text-slate-600">
-                                                    Owner:{' '}
-                                                    <span className="font-medium text-slate-900">
-                                                        {shop.owner.name}
-                                                    </span>{' '}
-                                                    ({shop.owner.email}
-                                                    {shop.owner.phone
-                                                        ? ` • ${shop.owner.phone}`
-                                                        : ''}
-                                                    ) • {shop.city}
-                                                </p>
-                                                {shop.rejection_reason && (
-                                                    <p className="text-xs text-rose-700">
-                                                        Reason:{' '}
-                                                        {shop.rejection_reason}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div className="flex items-center gap-2">
-                                                {shop.status !== 'active' && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        disabled={
-                                                            submittingId ===
-                                                            shop.id
-                                                        }
-                                                        onClick={() =>
-                                                            handleApprove(
-                                                                shop.id,
-                                                            )
-                                                        }
-                                                        className="bg-emerald-600 text-white hover:bg-emerald-700"
-                                                    >
-                                                        Approve Shop
-                                                    </Button>
-                                                )}
-                                                {shop.status !== 'rejected' && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="outline"
-                                                        disabled={
-                                                            submittingId ===
-                                                            shop.id
-                                                        }
-                                                        onClick={() =>
-                                                            setRejectingShop(
-                                                                shop,
-                                                            )
-                                                        }
-                                                        className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                                                    >
-                                                        Reject
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                        <CardContent className="text-xs text-muted-foreground">
+                            Trial shops awaiting verification
                         </CardContent>
                     </Card>
-                </main>
+
+                    <Card className="border-sidebar-border/70 shadow-2xs">
+                        <CardHeader className="pb-2">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                                <span>Active Mobile Shops</span>
+                                <CheckCircle2 className="size-4 text-emerald-500" />
+                            </CardDescription>
+                            <CardTitle className="text-3xl font-semibold tabular-nums">
+                                {stats.active}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-xs text-muted-foreground">
+                            Live POS &amp; repair counters
+                        </CardContent>
+                    </Card>
+
+                    <Card className="border-sidebar-border/70 shadow-2xs">
+                        <CardHeader className="pb-2">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                                <span>Rejected Applications</span>
+                                <XCircle className="size-4 text-rose-500" />
+                            </CardDescription>
+                            <CardTitle className="text-3xl font-semibold tabular-nums">
+                                {stats.rejected}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-xs text-muted-foreground">
+                            Returned for updated KYC / GST
+                        </CardContent>
+                    </Card>
+
+                    <Card className="border-sidebar-border/70 shadow-2xs">
+                        <CardHeader className="pb-2">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                                <span>Total Tenants</span>
+                                <Building2 className="size-4 text-indigo-500" />
+                            </CardDescription>
+                            <CardTitle className="text-3xl font-semibold tabular-nums">
+                                {stats.total}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-xs text-muted-foreground">
+                            Across {plans.length} active SaaS plans
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Shop Approval & Tenant Queue */}
+                <Card
+                    id="tenants"
+                    className="border-sidebar-border/70 shadow-2xs"
+                >
+                    <CardHeader className="gap-4 border-b border-border/60 pb-4">
+                        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                            <div>
+                                <CardTitle className="text-base">
+                                    Registered Mobile Shops
+                                </CardTitle>
+                                <CardDescription>
+                                    Approve or reject shop onboarding requests
+                                    with automated email notifications.
+                                </CardDescription>
+                            </div>
+
+                            <div className="relative w-full lg:w-72">
+                                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    type="search"
+                                    value={searchQuery}
+                                    onChange={(e) =>
+                                        setSearchQuery(e.target.value)
+                                    }
+                                    placeholder="Search shop, owner, city..."
+                                    className="pl-9"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                            {filterTabs.map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setActiveFilter(tab.key)}
+                                    className={cn(
+                                        'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                                        activeFilter === tab.key
+                                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                                            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                                    )}
+                                >
+                                    <span>{tab.label}</span>
+                                    <span
+                                        className={cn(
+                                            'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
+                                            activeFilter === tab.key
+                                                ? 'bg-white/20 text-white'
+                                                : 'bg-muted text-muted-foreground',
+                                        )}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </CardHeader>
+
+                    <CardContent className="p-0">
+                        {filteredShops.length === 0 ? (
+                            <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+                                No shops match the selected filter.
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-border/60">
+                                {filteredShops.map((shop) => (
+                                    <div
+                                        key={shop.id}
+                                        className="flex flex-col justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
+                                    >
+                                        <div className="space-y-1.5">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Store className="size-4 text-indigo-500" />
+                                                <span className="font-semibold">
+                                                    {shop.name}
+                                                </span>
+                                                <Badge
+                                                    variant="outline"
+                                                    className={
+                                                        shop.status === 'active'
+                                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                            : shop.status ===
+                                                                'pending_approval'
+                                                              ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                                              : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                                    }
+                                                >
+                                                    {shop.status_label}
+                                                </Badge>
+                                                <Badge variant="secondary">
+                                                    {shop.plan.name}
+                                                </Badge>
+                                                {shop.gst_number && (
+                                                    <Badge
+                                                        variant="outline"
+                                                        className="font-mono text-[11px]"
+                                                    >
+                                                        GST: {shop.gst_number}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                Owner:{' '}
+                                                <span className="font-medium text-foreground">
+                                                    {shop.owner.name}
+                                                </span>{' '}
+                                                ({shop.owner.email}
+                                                {shop.owner.phone
+                                                    ? ` • ${shop.owner.phone}`
+                                                    : ''}
+                                                ) • {shop.city}
+                                                {shop.created_at
+                                                    ? ` • Submitted ${shop.created_at}`
+                                                    : ''}
+                                            </p>
+                                            {shop.rejection_reason && (
+                                                <p className="text-xs text-rose-600 dark:text-rose-400">
+                                                    Reason:{' '}
+                                                    {shop.rejection_reason}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            {shop.status !== 'active' && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    disabled={
+                                                        submittingId === shop.id
+                                                    }
+                                                    onClick={() =>
+                                                        handleApprove(shop.id)
+                                                    }
+                                                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                                >
+                                                    Approve Shop
+                                                </Button>
+                                            )}
+                                            {shop.status !== 'rejected' && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={
+                                                        submittingId === shop.id
+                                                    }
+                                                    onClick={() =>
+                                                        setRejectingShop(shop)
+                                                    }
+                                                    className="border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                                >
+                                                    Reject
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+
+                {/* SaaS Plans Overview */}
+                <Card
+                    id="plans"
+                    className="border-sidebar-border/70 shadow-2xs"
+                >
+                    <CardHeader className="border-b border-border/60 pb-4">
+                        <div className="flex items-center gap-2">
+                            <CreditCard className="size-4 text-indigo-500" />
+                            <CardTitle className="text-base">
+                                SaaS Plans &amp; Tenant Distribution
+                            </CardTitle>
+                        </div>
+                        <CardDescription>
+                            Active subscription tiers configured for shop
+                            onboarding.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 gap-4 pt-6 md:grid-cols-3">
+                        {plans.map((plan) => (
+                            <div
+                                key={plan.id}
+                                className="flex flex-col justify-between rounded-xl border border-border/70 bg-muted/20 p-4"
+                            >
+                                <div>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <h3 className="font-semibold">
+                                            {plan.name}
+                                        </h3>
+                                        <Badge
+                                            variant="outline"
+                                            className={
+                                                plan.requires_admin_approval
+                                                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                            }
+                                        >
+                                            {plan.requires_admin_approval
+                                                ? 'Manual Approval'
+                                                : 'Instant Activation'}
+                                        </Badge>
+                                    </div>
+                                    <p className="mt-2 text-2xl font-semibold tabular-nums">
+                                        {plan.price_monthly === 0
+                                            ? 'Free Trial'
+                                            : `₹${formatInr(plan.price_monthly)}/mo`}
+                                    </p>
+                                </div>
+                                <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                                    <span>Max {plan.max_shops} branch(es)</span>
+                                    <span className="font-semibold text-foreground tabular-nums">
+                                        {plan.shops_count} shop(s)
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
             </div>
 
             <Dialog
@@ -317,12 +493,12 @@ export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
                     }
                 }}
             >
-                <DialogContent className="border-slate-200 bg-white text-slate-950">
+                <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Reject {rejectingShop?.name}</DialogTitle>
-                        <DialogDescription className="text-slate-600">
+                        <DialogDescription>
                             Provide a clear reason that will be shown to the
-                            shop owner on their status page.
+                            shop owner and emailed to them.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleRejectSubmit} className="space-y-4">
@@ -339,7 +515,6 @@ export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
                                 placeholder="e.g., Please upload valid shop GST or trade license."
                                 required
                                 minLength={5}
-                                className="border-slate-200 bg-white text-slate-950"
                             />
                         </div>
                         <DialogFooter>
@@ -352,11 +527,11 @@ export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
                             </Button>
                             <Button
                                 type="submit"
+                                variant="destructive"
                                 disabled={
                                     rejectionReason.trim().length < 5 ||
                                     submittingId !== null
                                 }
-                                className="bg-rose-600 text-white hover:bg-rose-700"
                             >
                                 Confirm Rejection
                             </Button>
@@ -367,3 +542,12 @@ export default function AdminDashboard({ shops, stats }: AdminDashboardProps) {
         </>
     );
 }
+
+AdminDashboard.layout = {
+    breadcrumbs: [
+        {
+            title: 'Admin Dashboard',
+            href: adminDashboard(),
+        },
+    ],
+};

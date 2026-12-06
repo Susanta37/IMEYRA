@@ -29,22 +29,22 @@ export default function Dashboard() {
             <Head title="Dashboard" />
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
                 {currentShop && (
-                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sidebar-border/70 bg-card p-4 text-card-foreground shadow-2xs">
                         <div className="flex items-center gap-3">
-                            <span className="flex size-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                            <span className="flex size-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
                                 <Building2 className="size-5" />
                             </span>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h2 className="text-sm font-semibold text-slate-950">
+                                    <h2 className="text-sm font-semibold">
                                         {currentShop.name}
                                     </h2>
-                                    <Badge className="border-emerald-200 bg-emerald-50 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50">
+                                    <Badge className="border-emerald-200 bg-emerald-50 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                         <CheckCircle2 className="size-3" />
                                         Active Shop
                                     </Badge>
                                 </div>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-foreground">
                                     {currentShop.city} • Multi-Shop RBAC
                                     Workspace
                                 </p>
@@ -57,7 +57,7 @@ export default function Dashboard() {
                                     value={String(currentShop.id)}
                                     onValueChange={handleSwitchShop}
                                 >
-                                    <SelectTrigger className="border-slate-200 bg-white text-slate-950">
+                                    <SelectTrigger>
                                         <SelectValue placeholder="Switch Shop Branch" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -77,7 +77,7 @@ export default function Dashboard() {
                 )}
 
                 {flash?.status && (
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                         {flash.status}
                     </div>
                 )}

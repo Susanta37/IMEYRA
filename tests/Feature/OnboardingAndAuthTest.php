@@ -176,7 +176,12 @@ test('super admin can approve and reject pending shops while non admins are forb
     $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('admin/Dashboard'));
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/Dashboard')
+            ->has('plans', Plan::query()->count())
+            ->has('stats.total')
+            ->where('statusFilter', 'all')
+        );
 
     $this->actingAs($admin)
         ->post(route('admin.shops.approve', $shop))

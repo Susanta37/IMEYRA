@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     Barcode,
@@ -7,18 +7,20 @@ import {
     EyeOff,
     Lock,
     MessageSquare,
+    Moon,
     ShieldCheck,
+    Sun,
 } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { BrandLogo } from '@/components/landing/BrandLogo';
-import PasskeyVerify from '@/components/passkey-verify';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useAppearance } from '@/hooks/use-appearance';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -28,58 +30,87 @@ type LoginProps = {
 };
 
 /**
- * 2-Column Enterprise Split Login supporting Email or Phone authentication.
+ * 2-Column Enterprise Split Login supporting Email or Phone authentication
+ * with responsive light/dark mode support (without passkeys).
  */
 export default function Login({ status, canResetPassword }: LoginProps) {
+    const { name } = usePage().props;
+    const appName = name || 'Imeyra';
     const [showPassword, setShowPassword] = useState(false);
+    const { resolvedAppearance, updateAppearance } = useAppearance();
+
+    const toggleTheme = () => {
+        updateAppearance(resolvedAppearance === 'dark' ? 'light' : 'dark');
+    };
 
     return (
         <>
-            <Head title="Sign In to Shop — Imeyra" />
+            <Head title={`Sign In to Shop — ${appName}`} />
 
-            <div className="grid min-h-screen bg-white text-slate-950 antialiased lg:grid-cols-12">
-                {/* Left Column: Enterprise Login Form */}
-                <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:col-span-6 lg:px-16 lg:py-12">
-                    <div>
-                        <Link href="/" className="inline-flex rounded-md">
-                            <BrandLogo />
+            <div className="grid min-h-screen bg-white text-slate-950 antialiased transition-colors lg:grid-cols-12 dark:bg-slate-950 dark:text-slate-50">
+                {/* Left Column: Responsive Light/Dark Login Form */}
+                <div className="flex flex-col justify-between px-5 py-7 sm:px-10 sm:py-9 lg:col-span-6 lg:px-16 lg:py-12">
+                    <div className="flex items-center justify-between gap-4">
+                        <Link
+                            href="/"
+                            className="inline-flex rounded-md focus-visible:ring-2 focus-visible:ring-indigo-600/30 focus-visible:outline-none"
+                        >
+                            <BrandLogo adaptive />
                         </Link>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={toggleTheme}
+                            aria-label={
+                                resolvedAppearance === 'dark'
+                                    ? 'Switch to light mode'
+                                    : 'Switch to dark mode'
+                            }
+                            className="size-9 rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                        >
+                            {resolvedAppearance === 'dark' ? (
+                                <Sun className="size-4" />
+                            ) : (
+                                <Moon className="size-4" />
+                            )}
+                        </Button>
                     </div>
 
                     <div className="mx-auto my-10 w-full max-w-md">
                         <Badge
                             variant="outline"
-                            className="mb-4 border-slate-200 bg-slate-50 text-slate-700"
+                            className="mb-4 border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
                         >
-                            Shop &amp; Admin Portal
+                            {appName} Shop Portal
                         </Badge>
-                        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+                        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
                             Sign in to your mobile shop
                         </h1>
-                        <p className="mt-2 text-sm text-slate-600">
+                        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                             Enter your registered email or mobile number to
                             access your counter POS and repair queue.
                         </p>
 
                         {status && (
-                            <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                            <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300">
                                 {status}
                             </div>
                         )}
 
-                        <div className="mt-6">
-                            <PasskeyVerify />
-                        </div>
-
                         <Form
                             {...store.form()}
                             resetOnSuccess={['password']}
-                            className="mt-6 space-y-5"
+                            className="mt-7 space-y-5"
                         >
                             {({ processing, errors }) => (
                                 <>
                                     <div className="space-y-2">
-                                        <Label htmlFor="email">
+                                        <Label
+                                            htmlFor="email"
+                                            className="text-slate-900 dark:text-slate-200"
+                                        >
                                             Email or Mobile Number
                                         </Label>
                                         <Input
@@ -91,21 +122,24 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                             tabIndex={1}
                                             autoComplete="username"
                                             placeholder="owner@shop.in or 9845012345"
-                                            className="h-10 border-slate-200 bg-white text-slate-950"
+                                            className="h-10 border-slate-200 bg-white text-slate-950 transition-all placeholder:text-slate-400 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600/20 focus-visible:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus-visible:border-indigo-500 dark:focus-visible:ring-indigo-500/25"
                                         />
                                         <InputError message={errors.email} />
                                     </div>
 
                                     <div className="space-y-2">
                                         <div className="flex items-center justify-between">
-                                            <Label htmlFor="password">
+                                            <Label
+                                                htmlFor="password"
+                                                className="text-slate-900 dark:text-slate-200"
+                                            >
                                                 Password
                                             </Label>
                                             {canResetPassword && (
                                                 <Link
                                                     href={request()}
                                                     tabIndex={5}
-                                                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                                                    className="text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
                                                 >
                                                     Forgot password?
                                                 </Link>
@@ -124,7 +158,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                                 tabIndex={2}
                                                 autoComplete="current-password"
                                                 placeholder="Enter your password"
-                                                className="h-10 border-slate-200 bg-white pr-10 text-slate-950"
+                                                className="h-10 border-slate-200 bg-white pr-10 text-slate-950 transition-all placeholder:text-slate-400 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600/20 focus-visible:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50 dark:placeholder:text-slate-500 dark:focus-visible:border-indigo-500 dark:focus-visible:ring-indigo-500/25"
                                             />
                                             <button
                                                 type="button"
@@ -138,7 +172,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                                         ? 'Hide password'
                                                         : 'Show password'
                                                 }
-                                                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                                                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
                                             >
                                                 {showPassword ? (
                                                     <EyeOff className="size-4" />
@@ -155,10 +189,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                             id="remember"
                                             name="remember"
                                             tabIndex={3}
+                                            className="border-slate-300 dark:border-slate-700"
                                         />
                                         <Label
                                             htmlFor="remember"
-                                            className="text-sm font-normal text-slate-600"
+                                            className="text-sm font-normal text-slate-600 dark:text-slate-400"
                                         >
                                             Keep this counter signed in for 30
                                             days
@@ -171,7 +206,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                         tabIndex={4}
                                         disabled={processing}
                                         data-test="login-button"
-                                        className="h-11 w-full bg-indigo-600 font-semibold text-white hover:bg-indigo-700"
+                                        className="h-11 w-full bg-indigo-600 font-semibold text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500"
                                     >
                                         {processing && <Spinner />}
                                         Sign In to Shop
@@ -181,25 +216,25 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             )}
                         </Form>
 
-                        <div className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-600">
+                        <div className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
                             New mobile shop owner?{' '}
                             <Link
                                 href="/onboarding"
-                                className="font-semibold text-indigo-600 hover:text-indigo-700"
+                                className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
                             >
                                 Start Shop Onboarding →
                             </Link>
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-500">
                         <span>Protected by TLS 1.3 &amp; RBAC</span>
-                        <span>Imeyra Mobile OS</span>
+                        <span>{appName} Mobile OS</span>
                     </div>
                 </div>
 
                 {/* Right Column: Dark Slate-950 Enterprise Showcase Panel */}
-                <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:col-span-6 lg:flex">
+                <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:col-span-6 lg:flex dark:border-l dark:border-slate-800/80 dark:bg-slate-900/50">
                     <div
                         aria-hidden="true"
                         className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-indigo-600/25 blur-3xl"

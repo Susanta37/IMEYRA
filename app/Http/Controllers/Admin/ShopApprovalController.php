@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RejectShopRequest;
 use App\Mail\ShopApprovedMail;
 use App\Mail\ShopRejectedMail;
+use App\Models\Plan;
 use App\Models\Shop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class ShopApprovalController extends Controller
     /**
      * Display the super admin shop approval queue and tenant overview.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $shops = Shop::query()
             ->with(['owner:id,name,email,phone', 'plan:id,name,slug,requires_admin_approval'])
@@ -47,9 +48,28 @@ class ShopApprovalController extends Controller
                 ],
             ]);
 
+        $plans = Plan::query()
+            ->withCount('shops')
+            ->orderBy('price_monthly')
+            ->get()
+            ->map(fn (Plan $plan): array => [
+                'id' => $plan->id,
+                'name' => $plan->name,
+                'slug' => $plan->slug,
+                'price_monthly' => $plan->price_monthly,
+                'price_yearly' => $plan->price_yearly,
+                'max_shops' => $plan->max_shops,
+                'requires_admin_approval' => $plan->requires_admin_approval,
+                'shops_count' => $plan->shops_count,
+                'is_active' => $plan->is_active,
+            ]);
+
         return Inertia::render('admin/Dashboard', [
             'shops' => $shops,
+            'plans' => $plans,
+            'statusFilter' => $request->string('status')->toString() ?: 'all',
             'stats' => [
+                'total' => $shops->count(),
                 'pending' => $shops->where('status', ShopStatus::PendingApproval->value)->count(),
                 'active' => $shops->where('status', ShopStatus::Active->value)->count(),
                 'rejected' => $shops->where('status', ShopStatus::Rejected->value)->count(),
