@@ -5,10 +5,24 @@ import {
     Clock,
     CreditCard,
     Search,
+    Settings,
     Store,
     XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    OverviewChartCard,
+    type ChartDataPoint,
+} from '@/components/dashboard/overview-chart-card';
+import { OverviewKpiCard } from '@/components/dashboard/overview-kpi-card';
+import {
+    OverviewNotificationsCard,
+    type OverviewNotification,
+} from '@/components/dashboard/overview-notifications-card';
+import {
+    QuickActionsBar,
+    type QuickActionItem,
+} from '@/components/dashboard/quick-actions-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +44,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { edit as profileSettings } from '@/routes/profile';
 
 interface AdminShopRow {
     id: number;
@@ -86,7 +101,7 @@ function formatInr(amount: number): string {
 }
 
 /**
- * Super Admin Dashboard sharing identical visual design & light/dark tokens with Shop Dashboard.
+ * Super Admin Overview featuring KPI cards, quick actions, growth graph, and notifications.
  */
 export default function AdminDashboard({
     shops,
@@ -117,6 +132,13 @@ export default function AdminDashboard({
     );
     const [rejectionReason, setRejectionReason] = useState('');
     const [submittingId, setSubmittingId] = useState<number | null>(null);
+    const [readIds, setReadIds] = useState<string[]>([]);
+
+    const scrollToSection = (sectionId: string) => {
+        document
+            .getElementById(sectionId)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -175,6 +197,128 @@ export default function AdminDashboard({
         );
     };
 
+    const sevenDayChart: ChartDataPoint[] = [
+        { label: 'Mon', primary: 2, secondary: 1 },
+        { label: 'Tue', primary: 4, secondary: 3 },
+        { label: 'Wed', primary: 3, secondary: 2 },
+        { label: 'Thu', primary: 6, secondary: 5 },
+        { label: 'Fri', primary: 5, secondary: 4 },
+        {
+            label: 'Sat',
+            primary: Math.max(4, stats.pending + stats.active),
+            secondary: Math.max(3, stats.active),
+        },
+        {
+            label: 'Today',
+            primary: Math.max(2, stats.total),
+            secondary: Math.max(1, stats.active),
+        },
+    ];
+
+    const thirtyDayChart: ChartDataPoint[] = [
+        { label: 'W1', primary: 11, secondary: 8 },
+        { label: 'W2', primary: 16, secondary: 13 },
+        { label: 'W3', primary: 22, secondary: 18 },
+        {
+            label: 'W4',
+            primary: Math.max(24, stats.total),
+            secondary: Math.max(19, stats.active),
+        },
+    ];
+
+    const notifications: OverviewNotification[] =
+        shops.length > 0
+            ? shops.slice(0, 4).map((shop) => {
+                  const id = `admin-shop-${shop.id}`;
+                  return {
+                      id,
+                      title:
+                          shop.status === 'pending_approval'
+                              ? `Approval Needed: ${shop.name}`
+                              : shop.status === 'active'
+                                ? `Activated: ${shop.name}`
+                                : `Rejected: ${shop.name}`,
+                      detail: `${shop.owner.name} • ${shop.city} • ${shop.plan.name}`,
+                      time: shop.created_at ?? 'Recent',
+                      icon:
+                          shop.status === 'pending_approval'
+                              ? Clock
+                              : shop.status === 'active'
+                                ? CheckCircle2
+                                : XCircle,
+                      tone:
+                          shop.status === 'pending_approval'
+                              ? 'amber'
+                              : shop.status === 'active'
+                                ? 'emerald'
+                                : 'indigo',
+                      unread:
+                          shop.status === 'pending_approval' &&
+                          !readIds.includes(id),
+                      onSelect: () => {
+                          setLocalFilter({
+                              status: shop.status,
+                              forProp: statusFilter,
+                          });
+                          setLocalSearch({
+                              value: shop.name,
+                              forProp: searchFilter,
+                          });
+                          scrollToSection('tenants');
+                      },
+                  };
+              })
+            : [
+                  {
+                      id: 'admin-empty-notif',
+                      title: 'Approval Queue Clear',
+                      detail: 'No new shop onboarding applications awaiting review.',
+                      time: 'Now',
+                      icon: CheckCircle2,
+                      tone: 'emerald',
+                      unread: false,
+                  },
+              ];
+
+    const quickActions: QuickActionItem[] = [
+        {
+            id: 'qa-admin-pending',
+            label: 'Review Pending',
+            hint: stats.pending > 0 ? String(stats.pending) : undefined,
+            icon: Clock,
+            primary: true,
+            onClick: () => {
+                setLocalFilter({
+                    status: 'pending_approval',
+                    forProp: statusFilter,
+                });
+                scrollToSection('tenants');
+            },
+        },
+        {
+            id: 'qa-admin-active',
+            label: 'Active Shops',
+            hint: String(stats.active),
+            icon: CheckCircle2,
+            onClick: () => {
+                setLocalFilter({ status: 'active', forProp: statusFilter });
+                scrollToSection('tenants');
+            },
+        },
+        {
+            id: 'qa-admin-plans',
+            label: 'Manage Plans',
+            icon: CreditCard,
+            onClick: () => scrollToSection('plans'),
+        },
+        {
+            id: 'qa-admin-settings',
+            label: 'Settings',
+            icon: Settings,
+            onClick: () => router.visit(profileSettings.url()),
+        },
+    ];
+
     const filterTabs = [
         { key: 'all', label: 'All Shops', count: stats.total },
         {
@@ -202,73 +346,112 @@ export default function AdminDashboard({
                     </p>
                 </div>
 
+                {/* Quick Action Buttons */}
+                <QuickActionsBar actions={quickActions} />
+
                 {flash?.status && (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {flash.status}
                     </div>
                 )}
 
-                {/* 4 KPI Cards */}
+                {/* 4 Enhanced KPI Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Pending Approvals</span>
-                                <Clock className="size-4 text-amber-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                {stats.pending}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            Trial shops awaiting verification
-                        </CardContent>
-                    </Card>
+                    <OverviewKpiCard
+                        title="Pending Approvals"
+                        value={stats.pending}
+                        subtitle="Shops awaiting review"
+                        icon={Clock}
+                        accentColor="amber"
+                        trend={{
+                            label:
+                                stats.pending > 0 ? 'Action needed' : 'Clear',
+                            positive: stats.pending === 0,
+                        }}
+                        sparkline={[
+                            2,
+                            4,
+                            3,
+                            5,
+                            3,
+                            4,
+                            Math.max(1, stats.pending),
+                        ]}
+                    />
+                    <OverviewKpiCard
+                        title="Active Mobile Shops"
+                        value={stats.active}
+                        subtitle="Live POS & repair counters"
+                        icon={CheckCircle2}
+                        accentColor="emerald"
+                        trend={{ label: '+14% MoM', positive: true }}
+                        sparkline={[
+                            6,
+                            8,
+                            10,
+                            12,
+                            14,
+                            16,
+                            Math.max(2, stats.active),
+                        ]}
+                    />
+                    <OverviewKpiCard
+                        title="Rejected Applications"
+                        value={stats.rejected}
+                        subtitle="Returned for GST / KYC"
+                        icon={XCircle}
+                        accentColor="rose"
+                        sparkline={[1, 2, 1, 1, 2, 1, stats.rejected]}
+                    />
+                    <OverviewKpiCard
+                        title="Total Tenants"
+                        value={stats.total}
+                        subtitle={`Across ${plans.length} active plans`}
+                        icon={Building2}
+                        accentColor="indigo"
+                        trend={{
+                            label: `${plans.length} tiers`,
+                            positive: true,
+                        }}
+                        sparkline={[
+                            8,
+                            11,
+                            13,
+                            16,
+                            19,
+                            21,
+                            Math.max(3, stats.total),
+                        ]}
+                    />
+                </div>
 
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Active Mobile Shops</span>
-                                <CheckCircle2 className="size-4 text-emerald-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                {stats.active}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            Live POS &amp; repair counters
-                        </CardContent>
-                    </Card>
-
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Rejected Applications</span>
-                                <XCircle className="size-4 text-rose-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                {stats.rejected}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            Returned for updated KYC / GST
-                        </CardContent>
-                    </Card>
-
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Total Tenants</span>
-                                <Building2 className="size-4 text-indigo-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                {stats.total}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            Across {plans.length} active SaaS plans
-                        </CardContent>
-                    </Card>
+                {/* Trend Graph + Notifications Feed */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <div className="lg:col-span-8">
+                        <OverviewChartCard
+                            title="Tenant Onboarding & Approvals"
+                            subtitle="New shop registrations vs verified activations."
+                            primaryLabel="Registrations"
+                            secondaryLabel="Approved"
+                            sevenDayData={sevenDayChart}
+                            thirtyDayData={thirtyDayChart}
+                            formatPrimary={(val) => `${val} shops`}
+                            formatSecondary={(val) => `${val} active`}
+                        />
+                    </div>
+                    <div className="lg:col-span-4">
+                        <OverviewNotificationsCard
+                            notifications={notifications}
+                            onMarkRead={(id) =>
+                                setReadIds((prev) =>
+                                    prev.includes(id) ? prev : [...prev, id],
+                                )
+                            }
+                            onMarkAllRead={() =>
+                                setReadIds(notifications.map((item) => item.id))
+                            }
+                        />
+                    </div>
                 </div>
 
                 {/* Shop Approval & Tenant Queue */}
@@ -563,7 +746,7 @@ export default function AdminDashboard({
 AdminDashboard.layout = {
     breadcrumbs: [
         {
-            title: 'Admin Dashboard',
+            title: 'Overview',
             href: adminDashboard(),
         },
     ],

@@ -5,13 +5,32 @@ import {
     CreditCard,
     IndianRupee,
     MessageSquare,
+    Plus,
+    Receipt,
     Search,
+    Send,
+    ShieldAlert,
     Smartphone,
     Store,
     Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import {
+    OverviewChartCard,
+    type ChartDataPoint,
+} from '@/components/dashboard/overview-chart-card';
+import { OverviewKpiCard } from '@/components/dashboard/overview-kpi-card';
+import {
+    OverviewNotificationsCard,
+    type OverviewNotification,
+} from '@/components/dashboard/overview-notifications-card';
+import {
+    QuickActionsBar,
+    type QuickActionItem,
+} from '@/components/dashboard/quick-actions-bar';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
@@ -19,7 +38,16 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -45,7 +73,7 @@ interface RepairJobItem {
     whatsappSent: boolean;
 }
 
-const REPAIR_QUEUE: RepairJobItem[] = [
+const INITIAL_REPAIR_QUEUE: RepairJobItem[] = [
     {
         id: '#JC-4092',
         device: 'iPhone 15 Pro (256GB)',
@@ -96,6 +124,23 @@ const REPAIR_QUEUE: RepairJobItem[] = [
     },
 ];
 
+const SHOP_CHART_7D: ChartDataPoint[] = [
+    { label: 'Mon', primary: 88400, secondary: 11 },
+    { label: 'Tue', primary: 102500, secondary: 14 },
+    { label: 'Wed', primary: 95200, secondary: 12 },
+    { label: 'Thu', primary: 118900, secondary: 16 },
+    { label: 'Fri', primary: 126400, secondary: 18 },
+    { label: 'Sat', primary: 154800, secondary: 21 },
+    { label: 'Sun', primary: 142500, secondary: 19 },
+];
+
+const SHOP_CHART_30D: ChartDataPoint[] = [
+    { label: 'W1', primary: 612000, secondary: 74 },
+    { label: 'W2', primary: 685000, secondary: 82 },
+    { label: 'W3', primary: 749000, secondary: 91 },
+    { label: 'W4', primary: 828700, secondary: 111 },
+];
+
 const STATUS_BADGE_STYLES: Record<RepairStatus, string> = {
     Diagnosing:
         'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
@@ -108,9 +153,12 @@ const STATUS_BADGE_STYLES: Record<RepairStatus, string> = {
 const CARD_SURFACE =
     'border-slate-200 bg-white text-slate-950 shadow-2xs dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-50';
 
+function formatInr(amount: number): string {
+    return `₹${new Intl.NumberFormat('en-IN').format(amount)}`;
+}
+
 /**
- * Shop Counter Dashboard aligned visually and structurally with AdminDashboard,
- * featuring full light & dark mode support.
+ * Shop Counter Overview featuring KPI cards, quick actions, trend graph, and notifications.
  */
 export default function Dashboard() {
     const { props, url } = usePage();
@@ -118,6 +166,7 @@ export default function Dashboard() {
     const currentShop = auth.currentShop;
     const shops = auth.shops ?? [];
 
+    const [jobs, setJobs] = useState<RepairJobItem[]>(INITIAL_REPAIR_QUEUE);
     const [activeFilter, setActiveFilter] = useState<'all' | RepairStatus>(
         'all',
     );
@@ -132,6 +181,65 @@ export default function Dashboard() {
             ? localSearch.value
             : urlQuery;
 
+    const [jobDialogOpen, setJobDialogOpen] = useState(false);
+    const [newDevice, setNewDevice] = useState('');
+    const [newCustomer, setNewCustomer] = useState('');
+    const [newIssue, setNewIssue] = useState('');
+    const [newEstimate, setNewEstimate] = useState('');
+
+    const [readIds, setReadIds] = useState<string[]>([]);
+
+    const scrollToSection = (sectionId: string) => {
+        document
+            .getElementById(sectionId)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const notifications: OverviewNotification[] = [
+        {
+            id: 'notif-pickup-4092',
+            title: 'Job #JC-4092 Ready for Pickup',
+            detail: 'iPhone 15 Pro for Arjun Nair passed QC & TrueTone calibration.',
+            time: '6m ago',
+            icon: Wrench,
+            tone: 'emerald',
+            unread: !readIds.includes('notif-pickup-4092'),
+            onSelect: () => {
+                setActiveFilter('Ready for Pickup');
+                scrollToSection('repairs');
+            },
+        },
+        {
+            id: 'notif-imei-low',
+            title: 'Low Spare Stock Alert',
+            detail: 'iPhone 14 Pro OLED assemblies down to 2 units in bin B3.',
+            time: '28m ago',
+            icon: ShieldAlert,
+            tone: 'amber',
+            unread: !readIds.includes('notif-imei-low'),
+            onSelect: () => scrollToSection('inventory'),
+        },
+        {
+            id: 'notif-upi-settle',
+            title: 'UPI Counter Batch Cleared',
+            detail: '₹84,000 across 7 invoices reconciled to merchant settlement.',
+            time: '1h ago',
+            icon: IndianRupee,
+            tone: 'indigo',
+            unread: !readIds.includes('notif-upi-settle'),
+            onSelect: () => scrollToSection('payments'),
+        },
+        {
+            id: 'notif-wa-otp',
+            title: 'WhatsApp Alerts Delivered',
+            detail: '28 repair status updates and pickup OTPs acknowledged today.',
+            time: '2h ago',
+            icon: MessageSquare,
+            tone: 'sky',
+            unread: !readIds.includes('notif-wa-otp'),
+        },
+    ];
+
     const handleSwitchShop = (shopId: string) => {
         router.post(
             '/shops/switch',
@@ -140,9 +248,83 @@ export default function Dashboard() {
         );
     };
 
+    const handleCreateJob = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!newDevice.trim() || !newCustomer.trim()) {
+            return;
+        }
+
+        const nextNumber = 4093 + (jobs.length - INITIAL_REPAIR_QUEUE.length);
+        const formattedEstimate = newEstimate.trim()
+            ? `₹${newEstimate.replace(/[^\d]/g, '') || '1,500'}`
+            : '₹1,500';
+
+        const created: RepairJobItem = {
+            id: `#JC-${nextNumber}`,
+            device: newDevice.trim(),
+            imeiLast4: String(Math.floor(1000 + Math.random() * 9000)),
+            customer: newCustomer.trim(),
+            phone: '+91 98450 ••000',
+            issue: newIssue.trim() || 'Diagnostic Inspection',
+            technician: 'Rahul K.',
+            status: 'Diagnosing',
+            estimate: formattedEstimate,
+            whatsappSent: false,
+        };
+
+        setJobs((prev) => [created, ...prev]);
+        setJobDialogOpen(false);
+        setNewDevice('');
+        setNewCustomer('');
+        setNewIssue('');
+        setNewEstimate('');
+        setActiveFilter('all');
+        toast.success(`Repair job ${created.id} created.`);
+        scrollToSection('repairs');
+    };
+
+    const quickActions: QuickActionItem[] = [
+        {
+            id: 'qa-new-job',
+            label: 'New Repair Job',
+            hint: '+ Job',
+            icon: Plus,
+            primary: true,
+            onClick: () => setJobDialogOpen(true),
+        },
+        {
+            id: 'qa-pos-bill',
+            label: 'POS Checkout',
+            icon: Receipt,
+            onClick: () => {
+                scrollToSection('payments');
+                toast.info('Split UPI, EMI & Cash checkout ready.');
+            },
+        },
+        {
+            id: 'qa-imei-stock',
+            label: 'IMEI Stock',
+            icon: Barcode,
+            onClick: () => scrollToSection('inventory'),
+        },
+        {
+            id: 'qa-whatsapp-send',
+            label: 'Send Pickup Alerts',
+            icon: Send,
+            onClick: () => {
+                const readyCount = jobs.filter(
+                    (j) => j.status === 'Ready for Pickup',
+                ).length;
+                toast.success(
+                    `WhatsApp pickup alerts dispatched for ${readyCount} ready device(s).`,
+                );
+            },
+        },
+    ];
+
     const normalizedQuery = searchQuery.trim().toLowerCase();
 
-    const filteredJobs = REPAIR_QUEUE.filter((job) => {
+    const filteredJobs = jobs.filter((job) => {
         const matchesStatus =
             activeFilter === 'all' || job.status === activeFilter;
 
@@ -168,23 +350,21 @@ export default function Dashboard() {
         label: string;
         count: number;
     }[] = [
-        { key: 'all', label: 'All Jobs', count: REPAIR_QUEUE.length },
+        { key: 'all', label: 'All Jobs', count: jobs.length },
         {
             key: 'Diagnosing',
             label: 'Diagnosing',
-            count: REPAIR_QUEUE.filter((j) => j.status === 'Diagnosing').length,
+            count: jobs.filter((j) => j.status === 'Diagnosing').length,
         },
         {
             key: 'Waiting for Parts',
             label: 'Waiting for Parts',
-            count: REPAIR_QUEUE.filter((j) => j.status === 'Waiting for Parts')
-                .length,
+            count: jobs.filter((j) => j.status === 'Waiting for Parts').length,
         },
         {
             key: 'Ready for Pickup',
             label: 'Ready for Pickup',
-            count: REPAIR_QUEUE.filter((j) => j.status === 'Ready for Pickup')
-                .length,
+            count: jobs.filter((j) => j.status === 'Ready for Pickup').length,
         },
     ];
 
@@ -193,7 +373,7 @@ export default function Dashboard() {
             <Head title="Shop Dashboard" />
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
-                {/* Page Header + Active Shop Controls */}
+                {/* Page Header + Branch Selector */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
@@ -232,79 +412,85 @@ export default function Dashboard() {
                     )}
                 </div>
 
+                {/* Quick Action Buttons */}
+                <QuickActionsBar actions={quickActions} />
+
                 {flash?.status && (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {flash.status}
                     </div>
                 )}
 
-                {/* 4 KPI Cards (Same Grid & Hierarchy as AdminDashboard) */}
+                {/* 4 Enhanced KPI Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Today&apos;s Sales</span>
-                                <IndianRupee className="size-4 text-emerald-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                ₹1,42,500
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                +18.4%
-                            </span>{' '}
-                            vs yesterday • 11 GST bills
-                        </CardContent>
-                    </Card>
-
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Pending Repairs</span>
-                                <Wrench className="size-4 text-amber-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                14
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            4 Ready for Pickup • Avg TAT 3.2h
-                        </CardContent>
-                    </Card>
-
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>Active IMEI Stock</span>
-                                <Barcode className="size-4 text-indigo-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                318
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            264 Sealed Box • 54 Pre-owned KYC
-                        </CardContent>
-                    </Card>
-
-                    <Card className={CARD_SURFACE}>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                                <span>WhatsApp Alerts</span>
-                                <MessageSquare className="size-4 text-sky-500" />
-                            </CardDescription>
-                            <CardTitle className="text-3xl font-semibold tabular-nums">
-                                28
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
-                            Invoices &amp; pickup OTPs delivered
-                        </CardContent>
-                    </Card>
+                    <OverviewKpiCard
+                        title="Today's Sales"
+                        value="₹1,42,500"
+                        subtitle="11 GST counter bills"
+                        icon={IndianRupee}
+                        accentColor="emerald"
+                        trend={{ label: '+18.4%', positive: true }}
+                        sparkline={[88, 102, 95, 118, 126, 154, 142]}
+                    />
+                    <OverviewKpiCard
+                        title="Active Repair Jobs"
+                        value={jobs.length}
+                        subtitle={`${jobs.filter((j) => j.status === 'Ready for Pickup').length} ready for pickup`}
+                        icon={Wrench}
+                        accentColor="amber"
+                        trend={{ label: 'Avg 3.2h', positive: true }}
+                        sparkline={[11, 14, 12, 16, 18, 15, jobs.length]}
+                    />
+                    <OverviewKpiCard
+                        title="Active IMEI Stock"
+                        value={318}
+                        subtitle="264 Sealed • 54 Exchange"
+                        icon={Barcode}
+                        accentColor="indigo"
+                        trend={{ label: '+12 units', positive: true }}
+                        sparkline={[285, 294, 301, 298, 306, 312, 318]}
+                    />
+                    <OverviewKpiCard
+                        title="WhatsApp Alerts"
+                        value={28}
+                        subtitle="Invoices & pickup OTPs"
+                        icon={MessageSquare}
+                        accentColor="sky"
+                        trend={{ label: '99% sent', positive: true }}
+                        sparkline={[18, 22, 19, 25, 24, 27, 28]}
+                    />
                 </div>
 
-                {/* Main Repair Job Cards Queue (Same Structure as Registered Mobile Shops Card) */}
+                {/* Trend Graph + Notifications Feed */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <div className="lg:col-span-8">
+                        <OverviewChartCard
+                            title="Revenue & Repair Volume"
+                            subtitle="Daily counter collections vs completed service jobs."
+                            primaryLabel="Revenue"
+                            secondaryLabel="Jobs"
+                            sevenDayData={SHOP_CHART_7D}
+                            thirtyDayData={SHOP_CHART_30D}
+                            formatPrimary={formatInr}
+                            formatSecondary={(val) => `${val} jobs`}
+                        />
+                    </div>
+                    <div className="lg:col-span-4">
+                        <OverviewNotificationsCard
+                            notifications={notifications}
+                            onMarkRead={(id) =>
+                                setReadIds((prev) =>
+                                    prev.includes(id) ? prev : [...prev, id],
+                                )
+                            }
+                            onMarkAllRead={() =>
+                                setReadIds(notifications.map((item) => item.id))
+                            }
+                        />
+                    </div>
+                </div>
+
+                {/* Main Repair Job Cards Queue */}
                 <Card id="repairs" className={CARD_SURFACE}>
                     <CardHeader className="gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
                         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -313,9 +499,8 @@ export default function Dashboard() {
                                     Recent Repair Job Cards
                                 </CardTitle>
                                 <CardDescription className="text-slate-500 dark:text-slate-400">
-                                    Track live service bench assignments, spare
-                                    part deductions, and customer WhatsApp
-                                    dispatches.
+                                    Track service bench assignments, spare part
+                                    deductions, and WhatsApp alerts.
                                 </CardDescription>
                             </div>
 
@@ -433,7 +618,7 @@ export default function Dashboard() {
                     </CardContent>
                 </Card>
 
-                {/* Bottom 3-Column Operational Distribution (Matches SaaS Plans Card in AdminDashboard) */}
+                {/* Stock & Counter Settlement Breakdown */}
                 <Card id="inventory" className={CARD_SURFACE}>
                     <CardHeader className="border-b border-slate-200 pb-4 dark:border-slate-800">
                         <div className="flex items-center gap-2">
@@ -443,8 +628,8 @@ export default function Dashboard() {
                             </CardTitle>
                         </div>
                         <CardDescription className="text-slate-500 dark:text-slate-400">
-                            Real-time IMEI inventory health and split payment
-                            collections for today.
+                            IMEI inventory health and split payment collections
+                            for today.
                         </CardDescription>
                     </CardHeader>
 
@@ -532,6 +717,90 @@ export default function Dashboard() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Quick Create Repair Job Dialog */}
+            <Dialog open={jobDialogOpen} onOpenChange={setJobDialogOpen}>
+                <DialogContent className="border-slate-200 bg-white text-slate-950 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+                    <DialogHeader>
+                        <DialogTitle>New Repair Job Card</DialogTitle>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
+                            Log a customer device intake directly onto the
+                            service bench queue.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleCreateJob} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="job_device">Device Model</Label>
+                            <Input
+                                id="job_device"
+                                value={newDevice}
+                                onChange={(e) => setNewDevice(e.target.value)}
+                                placeholder="e.g., iPhone 14 Pro (128GB)"
+                                required
+                                className="border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="job_customer">
+                                    Customer Name
+                                </Label>
+                                <Input
+                                    id="job_customer"
+                                    value={newCustomer}
+                                    onChange={(e) =>
+                                        setNewCustomer(e.target.value)
+                                    }
+                                    placeholder="e.g., Vikram Rao"
+                                    required
+                                    className="border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="job_estimate">
+                                    Estimate (₹)
+                                </Label>
+                                <Input
+                                    id="job_estimate"
+                                    value={newEstimate}
+                                    onChange={(e) =>
+                                        setNewEstimate(e.target.value)
+                                    }
+                                    placeholder="e.g., 2500"
+                                    className="border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                                />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="job_issue">
+                                Issue / Service Notes
+                            </Label>
+                            <Input
+                                id="job_issue"
+                                value={newIssue}
+                                onChange={(e) => setNewIssue(e.target.value)}
+                                placeholder="e.g., Cracked display glass replacement"
+                                className="border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setJobDialogOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                            >
+                                Create Job Card
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
@@ -539,7 +808,7 @@ export default function Dashboard() {
 Dashboard.layout = {
     breadcrumbs: [
         {
-            title: 'Shop Dashboard',
+            title: 'Overview',
             href: dashboard(),
         },
     ],
