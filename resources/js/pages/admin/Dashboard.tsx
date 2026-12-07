@@ -77,12 +77,15 @@ interface AdminDashboardProps {
     };
 }
 
+const CARD_SURFACE =
+    'border-slate-200 bg-white text-slate-950 shadow-2xs dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-50';
+
 function formatInr(amount: number): string {
     return new Intl.NumberFormat('en-IN').format(amount);
 }
 
 /**
- * Super Admin Dashboard rendered inside AdminSidebarLayout with dark & light theme support.
+ * Super Admin Dashboard sharing identical visual design & light/dark tokens with Shop Dashboard.
  */
 export default function AdminDashboard({
     shops,
@@ -175,33 +178,33 @@ export default function AdminDashboard({
                 {/* Page Header */}
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-xl font-semibold tracking-tight">
+                        <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
                             Platform Tenant &amp; Approval Console
                         </h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
                             Approve pending trial shops, review GST details, and
                             monitor active mobile retail tenants.
                         </p>
                     </div>
                     <Badge
                         variant="outline"
-                        className="w-fit border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                        className="w-fit border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
                     >
                         {stats.pending} Pending Review
                     </Badge>
                 </div>
 
                 {flash?.status && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                         {flash.status}
                     </div>
                 )}
 
                 {/* 4 KPI Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Card className="border-sidebar-border/70 shadow-2xs">
+                    <Card className={CARD_SURFACE}>
                         <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <span>Pending Approvals</span>
                                 <Clock className="size-4 text-amber-500" />
                             </CardDescription>
@@ -209,14 +212,14 @@ export default function AdminDashboard({
                                 {stats.pending}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground">
+                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
                             Trial shops awaiting verification
                         </CardContent>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 shadow-2xs">
+                    <Card className={CARD_SURFACE}>
                         <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <span>Active Mobile Shops</span>
                                 <CheckCircle2 className="size-4 text-emerald-500" />
                             </CardDescription>
@@ -224,14 +227,14 @@ export default function AdminDashboard({
                                 {stats.active}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground">
+                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
                             Live POS &amp; repair counters
                         </CardContent>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 shadow-2xs">
+                    <Card className={CARD_SURFACE}>
                         <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <span>Rejected Applications</span>
                                 <XCircle className="size-4 text-rose-500" />
                             </CardDescription>
@@ -239,14 +242,14 @@ export default function AdminDashboard({
                                 {stats.rejected}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground">
+                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
                             Returned for updated KYC / GST
                         </CardContent>
                     </Card>
 
-                    <Card className="border-sidebar-border/70 shadow-2xs">
+                    <Card className={CARD_SURFACE}>
                         <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center justify-between text-xs font-medium">
+                            <CardDescription className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
                                 <span>Total Tenants</span>
                                 <Building2 className="size-4 text-indigo-500" />
                             </CardDescription>
@@ -254,31 +257,28 @@ export default function AdminDashboard({
                                 {stats.total}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-xs text-muted-foreground">
+                        <CardContent className="text-xs text-slate-500 dark:text-slate-400">
                             Across {plans.length} active SaaS plans
                         </CardContent>
                     </Card>
                 </div>
 
                 {/* Shop Approval & Tenant Queue */}
-                <Card
-                    id="tenants"
-                    className="border-sidebar-border/70 shadow-2xs"
-                >
-                    <CardHeader className="gap-4 border-b border-border/60 pb-4">
+                <Card id="tenants" className={CARD_SURFACE}>
+                    <CardHeader className="gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
                         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                             <div>
                                 <CardTitle className="text-base">
                                     Registered Mobile Shops
                                 </CardTitle>
-                                <CardDescription>
+                                <CardDescription className="text-slate-500 dark:text-slate-400">
                                     Approve or reject shop onboarding requests
                                     with automated email notifications.
                                 </CardDescription>
                             </div>
 
                             <div className="relative w-full lg:w-72">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                                 <Input
                                     type="search"
                                     value={searchQuery}
@@ -286,7 +286,7 @@ export default function AdminDashboard({
                                         setSearchQuery(e.target.value)
                                     }
                                     placeholder="Search shop, owner, city..."
-                                    className="pl-9"
+                                    className="border-slate-200 bg-white pl-9 text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
                                 />
                             </div>
                         </div>
@@ -301,7 +301,7 @@ export default function AdminDashboard({
                                         'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
                                         activeFilter === tab.key
                                             ? 'border-indigo-600 bg-indigo-600 text-white'
-                                            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground',
+                                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white',
                                     )}
                                 >
                                     <span>{tab.label}</span>
@@ -310,7 +310,7 @@ export default function AdminDashboard({
                                             'rounded-full px-1.5 py-0.5 text-[10px] tabular-nums',
                                             activeFilter === tab.key
                                                 ? 'bg-white/20 text-white'
-                                                : 'bg-muted text-muted-foreground',
+                                                : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
                                         )}
                                     >
                                         {tab.count}
@@ -322,15 +322,15 @@ export default function AdminDashboard({
 
                     <CardContent className="p-0">
                         {filteredShops.length === 0 ? (
-                            <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+                            <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                                 No shops match the selected filter.
                             </div>
                         ) : (
-                            <div className="divide-y divide-border/60">
+                            <div className="divide-y divide-slate-200 dark:divide-slate-800">
                                 {filteredShops.map((shop) => (
                                     <div
                                         key={shop.id}
-                                        className="flex flex-col justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
+                                        className="flex flex-col justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center dark:hover:bg-slate-800/40"
                                     >
                                         <div className="space-y-1.5">
                                             <div className="flex flex-wrap items-center gap-2">
@@ -342,30 +342,33 @@ export default function AdminDashboard({
                                                     variant="outline"
                                                     className={
                                                         shop.status === 'active'
-                                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
                                                             : shop.status ===
                                                                 'pending_approval'
-                                                              ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                                              : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                                              ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                                              : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
                                                     }
                                                 >
                                                     {shop.status_label}
                                                 </Badge>
-                                                <Badge variant="secondary">
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="dark:bg-slate-800 dark:text-slate-300"
+                                                >
                                                     {shop.plan.name}
                                                 </Badge>
                                                 {shop.gst_number && (
                                                     <Badge
                                                         variant="outline"
-                                                        className="font-mono text-[11px]"
+                                                        className="font-mono text-[11px] dark:border-slate-700 dark:text-slate-300"
                                                     >
                                                         GST: {shop.gst_number}
                                                     </Badge>
                                                 )}
                                             </div>
-                                            <p className="text-xs text-muted-foreground">
+                                            <p className="text-xs text-slate-600 dark:text-slate-400">
                                                 Owner:{' '}
-                                                <span className="font-medium text-foreground">
+                                                <span className="font-medium text-slate-900 dark:text-slate-200">
                                                     {shop.owner.name}
                                                 </span>{' '}
                                                 ({shop.owner.email}
@@ -412,7 +415,7 @@ export default function AdminDashboard({
                                                     onClick={() =>
                                                         setRejectingShop(shop)
                                                     }
-                                                    className="border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                                                    className="border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-transparent dark:text-rose-400 dark:hover:bg-rose-500/10"
                                                 >
                                                     Reject
                                                 </Button>
@@ -426,18 +429,15 @@ export default function AdminDashboard({
                 </Card>
 
                 {/* SaaS Plans Overview */}
-                <Card
-                    id="plans"
-                    className="border-sidebar-border/70 shadow-2xs"
-                >
-                    <CardHeader className="border-b border-border/60 pb-4">
+                <Card id="plans" className={CARD_SURFACE}>
+                    <CardHeader className="border-b border-slate-200 pb-4 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <CreditCard className="size-4 text-indigo-500" />
                             <CardTitle className="text-base">
                                 SaaS Plans &amp; Tenant Distribution
                             </CardTitle>
                         </div>
-                        <CardDescription>
+                        <CardDescription className="text-slate-500 dark:text-slate-400">
                             Active subscription tiers configured for shop
                             onboarding.
                         </CardDescription>
@@ -446,7 +446,7 @@ export default function AdminDashboard({
                         {plans.map((plan) => (
                             <div
                                 key={plan.id}
-                                className="flex flex-col justify-between rounded-xl border border-border/70 bg-muted/20 p-4"
+                                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60"
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
@@ -457,8 +457,8 @@ export default function AdminDashboard({
                                             variant="outline"
                                             className={
                                                 plan.requires_admin_approval
-                                                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                                    ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
                                             }
                                         >
                                             {plan.requires_admin_approval
@@ -472,9 +472,9 @@ export default function AdminDashboard({
                                             : `₹${formatInr(plan.price_monthly)}/mo`}
                                     </p>
                                 </div>
-                                <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                                <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                                     <span>Max {plan.max_shops} branch(es)</span>
-                                    <span className="font-semibold text-foreground tabular-nums">
+                                    <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-200">
                                         {plan.shops_count} shop(s)
                                     </span>
                                 </div>
@@ -493,10 +493,10 @@ export default function AdminDashboard({
                     }
                 }}
             >
-                <DialogContent>
+                <DialogContent className="border-slate-200 bg-white text-slate-950 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
                     <DialogHeader>
                         <DialogTitle>Reject {rejectingShop?.name}</DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
                             Provide a clear reason that will be shown to the
                             shop owner and emailed to them.
                         </DialogDescription>
@@ -515,6 +515,7 @@ export default function AdminDashboard({
                                 placeholder="e.g., Please upload valid shop GST or trade license."
                                 required
                                 minLength={5}
+                                className="border-slate-200 bg-white text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
                             />
                         </div>
                         <DialogFooter>
