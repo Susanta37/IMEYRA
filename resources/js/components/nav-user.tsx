@@ -31,7 +31,7 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            className="group text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent"
+                            className="group rounded-lg text-slate-700 hover:bg-slate-100/80 hover:text-slate-950 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-950 dark:text-slate-200 dark:hover:bg-slate-900 dark:hover:text-white dark:data-[state=open]:bg-slate-900 dark:data-[state=open]:text-white"
                             data-test="sidebar-menu-button"
                         >
                             <UserInfo user={auth.user} />
@@ -39,7 +39,7 @@ export function NavUser() {
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                        className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                         align="end"
                         side={
                             isMobile

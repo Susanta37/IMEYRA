@@ -13,7 +13,6 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
-    SidebarSeparator,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -38,10 +37,10 @@ interface DashboardSidebarShellProps {
 }
 
 const NAV_BUTTON_CLASS =
-    'transition-colors data-[active=true]:bg-indigo-50 data-[active=true]:font-semibold data-[active=true]:text-indigo-700 dark:data-[active=true]:bg-indigo-500/15 dark:data-[active=true]:text-indigo-300';
+    'rounded-lg text-slate-700 transition-colors hover:bg-slate-100/80 hover:text-slate-950 data-[active=true]:bg-indigo-50 data-[active=true]:font-semibold data-[active=true]:text-indigo-700 data-[active=true]:ring-1 data-[active=true]:ring-indigo-200/80 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white dark:data-[active=true]:bg-indigo-500/15 dark:data-[active=true]:text-indigo-300 dark:data-[active=true]:ring-indigo-500/30';
 
 /**
- * Shared responsive sidebar shell used by both Shop Counter and Platform Admin dashboards.
+ * Shared responsive sidebar shell matching AppSidebarHeader's glassmorphic slate & indigo UI.
  */
 export function DashboardSidebarShell({
     brandTitle,
@@ -61,25 +60,33 @@ export function DashboardSidebarShell({
     };
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
+        <Sidebar
+            collapsible="icon"
+            variant="sidebar"
+            className="border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90 [&_[data-sidebar=sidebar]]:bg-white/90 [&_[data-sidebar=sidebar]]:backdrop-blur-md dark:[&_[data-sidebar=sidebar]]:bg-slate-950/90"
+        >
+            <SidebarHeader className="h-14 justify-center border-b border-slate-200/80 px-2 py-0 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:h-16 dark:border-slate-800/80">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
+                        <SidebarMenuButton
+                            size="lg"
+                            asChild
+                            className="rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-900"
+                        >
                             <Link
                                 href={brandHref}
                                 prefetch
                                 onClick={handleNavClick}
                             >
-                                <div className="relative flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
+                                <div className="relative flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs">
                                     <BrandIcon className="size-4.5" />
-                                    <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-white bg-emerald-500 dark:border-slate-900" />
+                                    <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-white bg-emerald-500 dark:border-slate-950" />
                                 </div>
                                 <div className="ml-1 grid flex-1 text-left text-sm">
-                                    <span className="truncate leading-tight font-semibold">
+                                    <span className="truncate leading-tight font-semibold text-slate-950 dark:text-white">
                                         {brandTitle}
                                     </span>
-                                    <span className="truncate text-[11px] text-muted-foreground">
+                                    <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                                         {brandSubtitle}
                                     </span>
                                 </div>
@@ -89,10 +96,12 @@ export function DashboardSidebarShell({
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
-                <SidebarGroup className="px-2 py-0">
-                    <SidebarGroupLabel>{groupLabel}</SidebarGroupLabel>
-                    <SidebarMenu>
+            <SidebarContent className="py-3">
+                <SidebarGroup className="px-2.5 py-0">
+                    <SidebarGroupLabel className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {groupLabel}
+                    </SidebarGroupLabel>
+                    <SidebarMenu className="gap-1">
                         {navItems.map((item) => (
                             <SidebarMenuItem key={item.title}>
                                 <SidebarMenuButton
@@ -122,9 +131,11 @@ export function DashboardSidebarShell({
                     </SidebarMenu>
                 </SidebarGroup>
 
-                <SidebarGroup className="mt-auto px-2 py-0">
-                    <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-                    <SidebarMenu>
+                <SidebarGroup className="mt-auto px-2.5 py-0">
+                    <SidebarGroupLabel className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Workspace
+                    </SidebarGroupLabel>
+                    <SidebarMenu className="gap-1">
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
@@ -145,7 +156,7 @@ export function DashboardSidebarShell({
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
-                                tooltip={{ children: 'Marketing Site' }}
+                                tooltip={{ children: 'Public Website' }}
                                 className={NAV_BUTTON_CLASS}
                             >
                                 <Link
@@ -162,9 +173,7 @@ export function DashboardSidebarShell({
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarSeparator />
-
-            <SidebarFooter>
+            <SidebarFooter className="border-t border-slate-200/80 p-2 dark:border-slate-800/80">
                 <NavUser />
             </SidebarFooter>
 
