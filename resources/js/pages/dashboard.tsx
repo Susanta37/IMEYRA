@@ -2,7 +2,6 @@ import { Head, router, usePage } from '@inertiajs/react';
 import {
     Barcode,
     CheckCheck,
-    CheckCircle2,
     CreditCard,
     IndianRupee,
     MessageSquare,
@@ -114,14 +113,24 @@ const CARD_SURFACE =
  * featuring full light & dark mode support.
  */
 export default function Dashboard() {
-    const { auth, flash } = usePage().props;
+    const { props, url } = usePage();
+    const { auth, flash } = props;
     const currentShop = auth.currentShop;
     const shops = auth.shops ?? [];
 
     const [activeFilter, setActiveFilter] = useState<'all' | RepairStatus>(
         'all',
     );
-    const [searchQuery, setSearchQuery] = useState('');
+    const queryString = url.includes('?') ? url.split('?')[1] : '';
+    const urlQuery = new URLSearchParams(queryString).get('q') ?? '';
+    const [localSearch, setLocalSearch] = useState<{
+        value: string;
+        forUrl: string;
+    } | null>(null);
+    const searchQuery =
+        localSearch && localSearch.forUrl === urlQuery
+            ? localSearch.value
+            : urlQuery;
 
     const handleSwitchShop = (shopId: string) => {
         router.post(
@@ -187,28 +196,17 @@ export default function Dashboard() {
                 {/* Page Header + Active Shop Controls */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                                {currentShop?.name ?? 'Shop Counter'} Overview
-                            </h1>
-                            {currentShop && (
-                                <Badge
-                                    variant="outline"
-                                    className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-                                >
-                                    <CheckCircle2 className="size-3" />
-                                    Active Shop
-                                </Badge>
-                            )}
-                        </div>
+                        <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+                            {currentShop?.name ?? 'Counter'} Overview
+                        </h1>
                         <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
                             {currentShop
-                                ? `${currentShop.city} • Track IMEI stock, repair job cards, and GST counter collections.`
-                                : 'Track IMEI stock, repair job cards, and GST counter collections.'}
+                                ? `${currentShop.city} • Repair queue, IMEI stock, and GST billing.`
+                                : 'Repair queue, IMEI stock, and GST billing.'}
                         </p>
                     </div>
 
-                    {shops.length > 1 ? (
+                    {shops.length > 1 && (
                         <div className="w-full sm:w-64">
                             <Select
                                 value={
@@ -231,13 +229,6 @@ export default function Dashboard() {
                                 </SelectContent>
                             </Select>
                         </div>
-                    ) : (
-                        <Badge
-                            variant="outline"
-                            className="w-fit border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
-                        >
-                            GST &amp; IMEI Ledger Active
-                        </Badge>
                     )}
                 </div>
 
@@ -334,7 +325,10 @@ export default function Dashboard() {
                                     type="search"
                                     value={searchQuery}
                                     onChange={(e) =>
-                                        setSearchQuery(e.target.value)
+                                        setLocalSearch({
+                                            value: e.target.value,
+                                            forUrl: urlQuery,
+                                        })
                                     }
                                     placeholder="Search job ID, IMEI, customer..."
                                     className="border-slate-200 bg-white pl-9 text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"

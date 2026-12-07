@@ -69,6 +69,7 @@ interface AdminDashboardProps {
     shops: AdminShopRow[];
     plans: AdminPlanRow[];
     statusFilter?: string;
+    searchFilter?: string;
     stats: {
         total: number;
         pending: number;
@@ -91,11 +92,26 @@ export default function AdminDashboard({
     shops,
     plans,
     statusFilter = 'all',
+    searchFilter = '',
     stats,
 }: AdminDashboardProps) {
     const { flash } = usePage().props;
-    const [activeFilter, setActiveFilter] = useState<string>(statusFilter);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [localFilter, setLocalFilter] = useState<{
+        status: string;
+        forProp: string;
+    } | null>(null);
+    const [localSearch, setLocalSearch] = useState<{
+        value: string;
+        forProp: string;
+    } | null>(null);
+    const activeFilter =
+        localFilter && localFilter.forProp === statusFilter
+            ? localFilter.status
+            : statusFilter;
+    const searchQuery =
+        localSearch && localSearch.forProp === searchFilter
+            ? localSearch.value
+            : searchFilter;
     const [rejectingShop, setRejectingShop] = useState<AdminShopRow | null>(
         null,
     );
@@ -176,22 +192,14 @@ export default function AdminDashboard({
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Page Header */}
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                    <div>
-                        <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
-                            Platform Tenant &amp; Approval Console
-                        </h1>
-                        <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-                            Approve pending trial shops, review GST details, and
-                            monitor active mobile retail tenants.
-                        </p>
-                    </div>
-                    <Badge
-                        variant="outline"
-                        className="w-fit border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
-                    >
-                        {stats.pending} Pending Review
-                    </Badge>
+                <div>
+                    <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white">
+                        Admin Overview
+                    </h1>
+                    <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                        Review shop applications, GST details, and active
+                        tenants.
+                    </p>
                 </div>
 
                 {flash?.status && (
@@ -283,7 +291,10 @@ export default function AdminDashboard({
                                     type="search"
                                     value={searchQuery}
                                     onChange={(e) =>
-                                        setSearchQuery(e.target.value)
+                                        setLocalSearch({
+                                            value: e.target.value,
+                                            forProp: searchFilter,
+                                        })
                                     }
                                     placeholder="Search shop, owner, city..."
                                     className="border-slate-200 bg-white pl-9 text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
@@ -296,7 +307,12 @@ export default function AdminDashboard({
                                 <button
                                     key={tab.key}
                                     type="button"
-                                    onClick={() => setActiveFilter(tab.key)}
+                                    onClick={() =>
+                                        setLocalFilter({
+                                            status: tab.key,
+                                            forProp: statusFilter,
+                                        })
+                                    }
                                     className={cn(
                                         'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
                                         activeFilter === tab.key

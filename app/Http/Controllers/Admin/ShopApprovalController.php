@@ -68,6 +68,7 @@ class ShopApprovalController extends Controller
             'shops' => $shops,
             'plans' => $plans,
             'statusFilter' => $request->string('status')->toString() ?: 'all',
+            'searchFilter' => $request->string('q')->toString(),
             'stats' => [
                 'total' => $shops->count(),
                 'pending' => $shops->where('status', ShopStatus::PendingApproval->value)->count(),

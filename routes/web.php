@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ShopApprovalController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\OnboardingController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\ShopSwitcherController;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +32,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/onboarding/pending', [OnboardingController::class, 'status'])->name('onboarding.pending');
     Route::get('/onboarding/status', [OnboardingController::class, 'status'])->name('onboarding.status');
+    Route::get('/search', GlobalSearchController::class)->name('global-search');
     Route::post('/shops/switch', ShopSwitcherController::class)->name('shops.switch');
 });
 
