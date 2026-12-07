@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -62,5 +63,27 @@ class Plan extends Model
     public function shops(): HasMany
     {
         return $this->hasMany(Shop::class);
+    }
+
+    /**
+     * Retrieve active SaaS plans ordered for shop onboarding and pricing widgets.
+     *
+     * @return Collection<int, Plan>
+     */
+    public static function activeForOnboarding(): Collection
+    {
+        return self::query()
+            ->where('is_active', true)
+            ->orderBy('price_monthly')
+            ->get([
+                'id',
+                'name',
+                'slug',
+                'price_monthly',
+                'price_yearly',
+                'max_shops',
+                'requires_admin_approval',
+                'features',
+            ]);
     }
 }

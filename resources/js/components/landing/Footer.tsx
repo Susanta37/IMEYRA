@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { BrandLogo } from '@/components/landing/BrandLogo';
+import { OnboardingTrigger } from '@/components/onboarding/OnboardingTrigger';
 import { login } from '@/routes';
 
 /**
@@ -66,12 +67,9 @@ export function Footer() {
                                 </a>
                             </li>
                             <li>
-                                <Link
-                                    href="/onboarding"
-                                    className="font-medium text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-                                >
+                                <OnboardingTrigger className="font-medium text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300">
                                     Onboard Your Shop
-                                </Link>
+                                </OnboardingTrigger>
                             </li>
                         </ul>
                     </div>

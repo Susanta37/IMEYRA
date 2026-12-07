@@ -23,22 +23,8 @@ class OnboardingController extends Controller
      */
     public function create(): Response
     {
-        $plans = Plan::query()
-            ->where('is_active', true)
-            ->orderBy('price_monthly')
-            ->get([
-                'id',
-                'name',
-                'slug',
-                'price_monthly',
-                'price_yearly',
-                'max_shops',
-                'requires_admin_approval',
-                'features',
-            ]);
-
         return Inertia::render('auth/Onboarding', [
-            'plans' => $plans,
+            'plans' => Plan::activeForOnboarding(),
         ]);
     }
 

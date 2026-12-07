@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight, LayoutDashboard, Menu, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { BrandLogo } from '@/components/landing/BrandLogo';
+import { OnboardingTrigger } from '@/components/onboarding/OnboardingTrigger';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -106,10 +107,10 @@ export function Navbar({ user }: NavbarProps) {
                                 asChild
                                 className="bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500"
                             >
-                                <Link href="/onboarding">
+                                <OnboardingTrigger>
                                     Onboard Your Shop
                                     <ArrowRight className="size-4" />
-                                </Link>
+                                </OnboardingTrigger>
                             </Button>
                         </>
                     )}
@@ -198,10 +199,14 @@ export function Navbar({ user }: NavbarProps) {
                                                 asChild
                                                 className="w-full bg-indigo-600 text-white hover:bg-indigo-700 dark:hover:bg-indigo-500"
                                             >
-                                                <Link href="/onboarding">
+                                                <OnboardingTrigger
+                                                    onBeforeOpen={() =>
+                                                        setMobileOpen(false)
+                                                    }
+                                                >
                                                     Onboard Your Shop
                                                     <ArrowRight className="size-4" />
-                                                </Link>
+                                                </OnboardingTrigger>
                                             </Button>
                                         </>
                                     )}

@@ -1,6 +1,6 @@
-import { Link } from '@inertiajs/react';
 import { ArrowRight, Check } from 'lucide-react';
 import { useState } from 'react';
+import { OnboardingTrigger } from '@/components/onboarding/OnboardingTrigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 
 interface PricingTier {
     id: string;
+    slug: string;
     name: string;
     description: string;
     monthlyPrice: number;
@@ -26,6 +27,7 @@ interface PricingTier {
 const PRICING_TIERS: PricingTier[] = [
     {
         id: 'starter',
+        slug: 'counter-starter',
         name: 'Counter Starter',
         description:
             'For single-counter mobile stores moving off paper bills and Excel.',
@@ -42,6 +44,7 @@ const PRICING_TIERS: PricingTier[] = [
     },
     {
         id: 'pro',
+        slug: 'pro-shop',
         name: 'Pro Shop & Repair',
         description:
             'Complete automation for high-volume mobile retailers & service labs.',
@@ -59,6 +62,7 @@ const PRICING_TIERS: PricingTier[] = [
     },
     {
         id: 'enterprise',
+        slug: 'multi-branch-enterprise',
         name: 'Multi-Branch Enterprise',
         description:
             'Built for multi-city mobile chains and high-throughput repair hubs.',
@@ -222,10 +226,15 @@ export function PricingSection() {
                                                 : 'bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700',
                                         )}
                                     >
-                                        <Link href="/onboarding">
+                                        <OnboardingTrigger
+                                            planSlug={tier.slug}
+                                            billingCycle={
+                                                isYearly ? 'yearly' : 'monthly'
+                                            }
+                                        >
                                             Onboard Your Shop
                                             <ArrowRight className="size-4" />
-                                        </Link>
+                                        </OnboardingTrigger>
                                     </Button>
                                 </CardFooter>
                             </Card>

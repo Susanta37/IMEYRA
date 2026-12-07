@@ -4,10 +4,15 @@ use App\Http\Controllers\Admin\ShopApprovalController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\OnboardingController;
 use App\Http\Controllers\ShopSwitcherController;
+use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Inertia\Response;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', fn (): Response => Inertia::render('welcome', [
+    'plans' => Plan::activeForOnboarding(),
+]))->name('home');
 
 // Replace default registration entry point with Shop Onboarding
 Route::get('/register', fn (): RedirectResponse => redirect()->route('onboarding'))

@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { OnboardingTrigger } from '@/components/onboarding/OnboardingTrigger';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -37,10 +37,10 @@ export function CtaBanner() {
                                 size="lg"
                                 className="h-12 rounded-lg bg-indigo-600 px-8 text-sm font-semibold text-white shadow-[0_0_32px_rgba(79,70,229,0.55)] hover:bg-indigo-500"
                             >
-                                <Link href="/onboarding">
+                                <OnboardingTrigger>
                                     Start Shop Onboarding
                                     <ArrowRight className="size-4" />
-                                </Link>
+                                </OnboardingTrigger>
                             </Button>
                             <span className="text-xs text-slate-400">
                                 14-day full-feature trial • Cancel anytime

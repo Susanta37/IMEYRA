@@ -11,6 +11,7 @@ import {
     Smartphone,
     Wrench,
 } from 'lucide-react';
+import { OnboardingTrigger } from '@/components/onboarding/OnboardingTrigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -133,10 +134,10 @@ export function HeroSection({ user }: HeroSectionProps) {
                                     size="lg"
                                     className="h-12 rounded-lg bg-indigo-600 px-7 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 dark:shadow-[0_0_28px_-4px_rgba(99,102,241,0.65)] dark:hover:bg-indigo-500"
                                 >
-                                    <Link href="/onboarding">
+                                    <OnboardingTrigger>
                                         Start Shop Onboarding
                                         <ArrowRight className="size-4" />
-                                    </Link>
+                                    </OnboardingTrigger>
                                 </Button>
                             )}
                             <span className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
