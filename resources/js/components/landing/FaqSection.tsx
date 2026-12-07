@@ -58,26 +58,26 @@ export function FaqSection() {
     return (
         <section
             id="faq"
-            className="scroll-mt-20 bg-white py-20 sm:py-24 lg:py-28"
+            className="scroll-mt-20 bg-white py-20 sm:py-24 lg:py-28 dark:bg-slate-950"
         >
             <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
                 <div className="text-center">
                     <Badge
                         variant="outline"
-                        className="mb-4 border-slate-200 bg-slate-50 text-slate-700"
+                        className="mb-4 border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
                     >
                         FAQ
                     </Badge>
-                    <h2 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+                    <h2 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
                         Answers for mobile shop owners &amp; service leads
                     </h2>
-                    <p className="mt-4 text-base text-slate-600">
+                    <p className="mt-4 text-base text-slate-600 dark:text-slate-400">
                         Everything you need to know about hardware, offline
                         billing, IMEI migration, and WhatsApp automation.
                     </p>
                 </div>
 
-                <div className="mt-12 rounded-2xl border border-slate-200 bg-white px-6 shadow-2xs sm:px-8">
+                <div className="mt-12 rounded-2xl border border-slate-200 bg-white px-6 shadow-2xs sm:px-8 dark:border-slate-800 dark:bg-slate-900/75">
                     <Accordion
                         type="single"
                         collapsible
@@ -87,12 +87,12 @@ export function FaqSection() {
                             <AccordionItem
                                 key={item.id}
                                 value={item.id}
-                                className="border-slate-200"
+                                className="border-slate-200 dark:border-slate-800"
                             >
-                                <AccordionTrigger className="py-5 text-base font-medium text-slate-950 hover:text-indigo-600 hover:no-underline">
+                                <AccordionTrigger className="py-5 text-base font-medium text-slate-950 hover:text-indigo-600 hover:no-underline dark:text-slate-100 dark:hover:text-indigo-400">
                                     {item.question}
                                 </AccordionTrigger>
-                                <AccordionContent className="text-sm leading-relaxed text-slate-600">
+                                <AccordionContent className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                                     {item.answer}
                                 </AccordionContent>
                             </AccordionItem>

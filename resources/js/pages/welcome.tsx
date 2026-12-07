@@ -33,7 +33,7 @@ export default function Welcome({ auth }: WelcomeProps) {
                 />
             </Head>
 
-            <div className="min-h-screen bg-white text-slate-950 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+            <div className="min-h-screen bg-white text-slate-950 antialiased transition-colors selection:bg-indigo-100 selection:text-indigo-900 dark:bg-slate-950 dark:text-slate-50 dark:selection:bg-indigo-500/30 dark:selection:text-indigo-200">
                 <Navbar user={currentUser} />
 
                 <main>

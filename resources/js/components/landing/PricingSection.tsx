@@ -88,35 +88,35 @@ export function PricingSection() {
     return (
         <section
             id="pricing"
-            className="scroll-mt-20 border-y border-slate-200 bg-slate-50/70 py-20 sm:py-24 lg:py-28"
+            className="scroll-mt-20 border-y border-slate-200 bg-slate-50/70 py-20 sm:py-24 lg:py-28 dark:border-slate-800/80 dark:bg-slate-900/45"
         >
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="mx-auto max-w-2xl text-center">
                     <Badge
                         variant="outline"
-                        className="mb-4 border-indigo-200 bg-white text-indigo-700"
+                        className="mb-4 border-indigo-200 bg-white text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300"
                     >
                         Transparent Pricing
                     </Badge>
-                    <h2 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+                    <h2 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
                         Simple plans that pay for themselves on day one.
                     </h2>
-                    <p className="mt-4 text-base text-slate-600">
+                    <p className="mt-4 text-base text-slate-600 dark:text-slate-400">
                         One prevented IMEI mismatch or recovered spare part
                         covers an entire year of Imeyra. Prices in INR (₹),
                         excl. GST.
                     </p>
 
                     {/* Monthly / Yearly Toggle */}
-                    <div className="mt-8 inline-flex items-center gap-3 rounded-full border border-slate-200 bg-white p-1.5 shadow-2xs">
+                    <div className="mt-8 inline-flex items-center gap-3 rounded-full border border-slate-200 bg-white p-1.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
                         <button
                             type="button"
                             onClick={() => setIsYearly(false)}
                             className={cn(
                                 'rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
                                 !isYearly
-                                    ? 'bg-slate-950 text-white shadow-2xs'
-                                    : 'text-slate-600 hover:text-slate-950',
+                                    ? 'bg-slate-950 text-white shadow-2xs dark:bg-slate-100 dark:text-slate-950'
+                                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white',
                             )}
                         >
                             Monthly
@@ -128,7 +128,7 @@ export function PricingSection() {
                                 'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
                                 isYearly
                                     ? 'bg-indigo-600 text-white shadow-2xs'
-                                    : 'text-slate-600 hover:text-slate-950',
+                                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white',
                             )}
                         >
                             <span>Yearly</span>
@@ -137,7 +137,7 @@ export function PricingSection() {
                                     'rounded-full px-2 py-0.5 text-[11px] font-semibold',
                                     isYearly
                                         ? 'bg-white/20 text-white'
-                                        : 'bg-emerald-50 text-emerald-700',
+                                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
                                 )}
                             >
                                 Save 20%
@@ -156,10 +156,10 @@ export function PricingSection() {
                             <Card
                                 key={tier.id}
                                 className={cn(
-                                    'relative flex flex-col justify-between bg-white text-slate-950 transition-shadow',
+                                    'relative flex flex-col justify-between bg-white text-slate-950 transition-shadow dark:bg-slate-900/95 dark:text-slate-50',
                                     tier.popular
-                                        ? 'border-indigo-600 shadow-[0_18px_45px_-15px_rgba(79,70,229,0.22)] ring-1 ring-indigo-600'
-                                        : 'border-slate-200 shadow-2xs hover:shadow-sm',
+                                        ? 'border-indigo-600 shadow-[0_18px_45px_-15px_rgba(79,70,229,0.22)] ring-1 ring-indigo-600 dark:border-indigo-500 dark:shadow-[0_18px_50px_-15px_rgba(99,102,241,0.32)] dark:ring-indigo-500/80'
+                                        : 'border-slate-200 shadow-2xs hover:shadow-sm dark:border-slate-800 dark:hover:border-slate-700',
                                 )}
                             >
                                 {tier.popular && (
@@ -172,24 +172,24 @@ export function PricingSection() {
 
                                 <div>
                                     <CardHeader className="pb-4">
-                                        <CardTitle className="text-xl tracking-tight text-slate-950">
+                                        <CardTitle className="text-xl tracking-tight text-slate-950 dark:text-white">
                                             {tier.name}
                                         </CardTitle>
-                                        <CardDescription className="min-h-[40px] text-slate-600">
+                                        <CardDescription className="min-h-[40px] text-slate-600 dark:text-slate-400">
                                             {tier.description}
                                         </CardDescription>
                                     </CardHeader>
 
                                     <CardContent>
-                                        <div className="flex items-baseline gap-1.5 border-b border-slate-100 pb-6">
-                                            <span className="text-4xl font-semibold tracking-tight text-slate-950 tabular-nums">
+                                        <div className="flex items-baseline gap-1.5 border-b border-slate-100 pb-6 dark:border-slate-800">
+                                            <span className="text-4xl font-semibold tracking-tight text-slate-950 tabular-nums dark:text-white">
                                                 ₹{formatInr(displayPrice)}
                                             </span>
-                                            <span className="text-sm text-slate-500">
+                                            <span className="text-sm text-slate-500 dark:text-slate-400">
                                                 / month
                                             </span>
                                         </div>
-                                        <p className="mt-2 text-xs text-slate-500">
+                                        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                             {isYearly
                                                 ? `Billed ₹${formatInr(displayPrice * 12)} annually`
                                                 : 'Billed monthly • Switch to yearly to save 20%'}
@@ -199,9 +199,9 @@ export function PricingSection() {
                                             {tier.features.map((feature) => (
                                                 <li
                                                     key={feature}
-                                                    className="flex items-start gap-2.5 text-sm text-slate-700"
+                                                    className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300"
                                                 >
-                                                    <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                                                    <span className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
                                                         <Check className="size-3" />
                                                     </span>
                                                     <span>{feature}</span>
@@ -218,8 +218,8 @@ export function PricingSection() {
                                         className={cn(
                                             'h-11 w-full font-semibold',
                                             tier.popular
-                                                ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                                : 'bg-slate-950 text-white hover:bg-slate-800',
+                                                ? 'bg-indigo-600 text-white hover:bg-indigo-700 dark:hover:bg-indigo-500'
+                                                : 'bg-slate-950 text-white hover:bg-slate-800 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700',
                                         )}
                                     >
                                         <Link href="/onboarding">
