@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import {
+    ArrowLeftRight,
     Barcode,
     Building2,
     CheckCircle2,
@@ -10,12 +11,15 @@ import {
     LayoutGrid,
     Loader2,
     Lock,
-    MessageSquare,
+    Package,
     Palette,
     Search,
     Settings,
+    ShieldCheck,
     Smartphone,
     Store,
+    Truck,
+    Users,
     Wrench,
     X,
     XCircle,
@@ -32,9 +36,21 @@ import { cn } from '@/lib/utils';
 import { dashboard, home } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { edit as appearanceSettings } from '@/routes/appearance';
+import { index as inventoryIndex } from '@/routes/inventory';
+import { index as transfersIndex } from '@/routes/inventory/transfers';
+import {
+    kyc as kycRoute,
+    pos as posRoute,
+    repairs as repairsRoute,
+} from '@/routes/operations';
 import { edit as profileSettings } from '@/routes/profile';
 import { edit as securitySettings } from '@/routes/security';
-import { switchMethod as switchShopRoute } from '@/routes/shops';
+import {
+    index as branchesIndex,
+    switchMethod as switchShopRoute,
+} from '@/routes/shops';
+import { index as staffIndex } from '@/routes/staff';
+import { index as suppliersIndex } from '@/routes/suppliers';
 
 type ResultGroup = 'Results' | 'Pages' | 'Settings';
 
@@ -51,7 +67,7 @@ interface SearchItem {
 
 interface RemoteSearchResult {
     id: string;
-    type: 'tenant' | 'plan' | 'shop';
+    type: 'tenant' | 'plan' | 'shop' | 'product' | 'imei';
     title: string;
     subtitle: string;
     badge?: string;
@@ -59,10 +75,25 @@ interface RemoteSearchResult {
     shop_id?: number;
 }
 
+const REMOTE_ICON_MAP: Record<
+    RemoteSearchResult['type'],
+    React.ComponentType<{ className?: string }>
+> = {
+    tenant: Building2,
+    plan: CreditCard,
+    shop: Building2,
+    product: Package,
+    imei: Smartphone,
+};
+
 /**
- * Top-bar global search trigger and keyboard-driven command palette (Ctrl+K / Cmd+K).
+ * Top-bar global IMEI/SKU/Tenant search trigger and keyboard palette (Ctrl+K / Cmd+K).
  */
-export function GlobalSearch() {
+export function GlobalSearch({
+    placeholder = 'Search IMEI, SKU, shop...',
+}: {
+    placeholder?: string;
+}) {
     const { auth } = usePage().props;
     const isSuperAdmin = auth.roles?.includes('super_admin') ?? false;
     const currentShop = auth.currentShop;
@@ -230,50 +261,82 @@ export function GlobalSearch() {
               {
                   id: 'nav-shop-overview',
                   group: 'Pages',
-                  title: 'Overview',
-                  subtitle: currentShop?.name ?? 'Counter summary',
+                  title: 'Dashboard',
+                  subtitle: currentShop?.name ?? 'Active branch overview',
                   href: dashboard.url(),
                   icon: LayoutGrid,
               },
               {
-                  id: 'nav-shop-repairs',
+                  id: 'nav-shop-inventory',
                   group: 'Pages',
-                  title: 'Repair Jobs',
-                  subtitle: 'Service bench queue',
-                  href: `${dashboard.url()}#repairs`,
-                  icon: Wrench,
+                  title: 'All Stock',
+                  subtitle: 'Catalog, IMEI & bulk SKU ledger',
+                  href: inventoryIndex.url(),
+                  icon: Package,
               },
               {
                   id: 'nav-shop-imei',
                   group: 'Pages',
-                  title: 'IMEI Stock',
-                  subtitle: 'Device serial inventory',
-                  href: `${dashboard.url()}#inventory`,
+                  title: 'IMEI Tracker',
+                  subtitle: 'Serialized handsets in stock',
+                  href: inventoryIndex.url({ query: { tracking: 'imei' } }),
                   icon: Barcode,
+              },
+              {
+                  id: 'nav-shop-transfers',
+                  group: 'Pages',
+                  title: 'Stock Transfers',
+                  subtitle: 'Inter-branch stock movement',
+                  href: transfersIndex.url(),
+                  icon: ArrowLeftRight,
+              },
+              {
+                  id: 'nav-shop-suppliers',
+                  group: 'Pages',
+                  title: 'Suppliers',
+                  subtitle: 'Distributors & vendors',
+                  href: suppliersIndex.url(),
+                  icon: Truck,
               },
               {
                   id: 'nav-shop-pos',
                   group: 'Pages',
-                  title: 'POS & Billing',
-                  subtitle: 'Split counter payments',
-                  href: `${dashboard.url()}#payments`,
+                  title: 'POS Billing',
+                  subtitle: 'Counter GST checkout',
+                  href: posRoute.url(),
                   icon: CreditCard,
+              },
+              {
+                  id: 'nav-shop-repairs',
+                  group: 'Pages',
+                  title: 'Repair Job Cards',
+                  subtitle: 'Service lab tickets',
+                  href: repairsRoute.url(),
+                  icon: Wrench,
               },
               {
                   id: 'nav-shop-kyc',
                   group: 'Pages',
-                  title: 'Exchange KYC',
-                  subtitle: 'Pre-owned handset intake',
-                  href: `${dashboard.url()}#inventory`,
-                  icon: Smartphone,
+                  title: 'Used Phone KYC',
+                  subtitle: 'Pre-owned buyback log',
+                  href: kycRoute.url(),
+                  icon: ShieldCheck,
               },
               {
-                  id: 'nav-shop-whatsapp',
+                  id: 'nav-shop-branches',
                   group: 'Pages',
-                  title: 'WhatsApp',
-                  subtitle: 'Customer pickup alerts',
-                  href: `${dashboard.url()}#repairs`,
-                  icon: MessageSquare,
+                  title: 'Branches & Settings',
+                  subtitle: 'Manage branches, GSTIN & printer',
+                  href: branchesIndex.url(),
+                  icon: Building2,
+              },
+              {
+                  id: 'nav-shop-staff',
+                  group: 'Pages',
+                  title: 'Staff & Roles',
+                  subtitle: 'Team access & permissions',
+                  href: staffIndex.url(),
+                  icon: Users,
               },
           ];
 
@@ -313,7 +376,6 @@ export function GlobalSearch() {
     ];
 
     const normalized = trimmedQuery.toLowerCase();
-
     const visibleRemoteResults = trimmedQuery.length >= 2 ? remoteResults : [];
 
     const mappedRemote: SearchItem[] = visibleRemoteResults.map((result) => ({
@@ -324,7 +386,7 @@ export function GlobalSearch() {
         badge: result.badge,
         href: result.href,
         shopId: result.shop_id,
-        icon: result.type === 'plan' ? CreditCard : Building2,
+        icon: REMOTE_ICON_MAP[result.type] ?? Building2,
     }));
 
     const localShopMatches: SearchItem[] =
@@ -363,10 +425,12 @@ export function GlobalSearch() {
                       title: `Search "${trimmedQuery}"`,
                       subtitle: isSuperAdmin
                           ? 'Filter shops directory'
-                          : 'Filter repair jobs',
+                          : 'Search inventory by Name, SKU, or IMEI',
                       href: isSuperAdmin
                           ? adminDashboard.url({ query: { q: trimmedQuery } })
-                          : dashboard.url({ query: { q: trimmedQuery } }),
+                          : inventoryIndex.url({
+                                query: { search: trimmedQuery },
+                            }),
                       icon: Search,
                   },
               ]
@@ -428,7 +492,6 @@ export function GlobalSearch() {
 
     return (
         <>
-            {/* Desktop / Tablet Search Bar */}
             <button
                 type="button"
                 onClick={() => setOpen(true)}
@@ -437,14 +500,13 @@ export function GlobalSearch() {
             >
                 <span className="flex min-w-0 items-center gap-2">
                     <Search className="size-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-                    <span className="truncate">Search...</span>
+                    <span className="truncate">{placeholder}</span>
                 </span>
                 <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-500 md:inline-block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                     Ctrl K
                 </kbd>
             </button>
 
-            {/* Mobile Search Icon Button */}
             <Button
                 type="button"
                 variant="outline"
@@ -460,10 +522,9 @@ export function GlobalSearch() {
                 <DialogContent className="gap-0 overflow-hidden border-slate-200 bg-white p-0 shadow-2xl sm:max-w-lg dark:border-slate-800 dark:bg-slate-950">
                     <DialogTitle className="sr-only">Global Search</DialogTitle>
                     <DialogDescription className="sr-only">
-                        Search pages, shops, plans, and settings.
+                        Search IMEIs, SKUs, products, shops, and pages.
                     </DialogDescription>
 
-                    {/* Input Row */}
                     <div className="flex items-center gap-2 border-b border-slate-200 px-3.5 py-2.5 pr-11 dark:border-slate-800">
                         {loading ? (
                             <Loader2 className="size-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
@@ -483,7 +544,7 @@ export function GlobalSearch() {
                                 }
                             }}
                             onKeyDown={handleInputKeyDown}
-                            placeholder="Search shops, pages, settings..."
+                            placeholder={placeholder}
                             className="h-7 w-full bg-transparent text-sm text-slate-950 outline-none placeholder:text-slate-400 dark:text-slate-50 dark:placeholder:text-slate-500"
                         />
                         {query !== '' && (
@@ -491,6 +552,7 @@ export function GlobalSearch() {
                                 type="button"
                                 onClick={() => {
                                     setQuery('');
+                                    setRemoteResults([]);
                                     setSelectedIndex(0);
                                     inputRef.current?.focus();
                                 }}
@@ -502,7 +564,6 @@ export function GlobalSearch() {
                         )}
                     </div>
 
-                    {/* Results List */}
                     <div className="max-h-[340px] overflow-y-auto p-2">
                         {combinedItems.length === 0 ? (
                             <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -599,7 +660,6 @@ export function GlobalSearch() {
                         )}
                     </div>
 
-                    {/* Footer Shortcuts */}
                     <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
                         <div className="flex items-center gap-3">
                             <span>↑↓ Navigate</span>

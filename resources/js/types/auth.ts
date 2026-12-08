@@ -3,7 +3,14 @@ export type ShopSummary = {
     name: string;
     slug: string;
     city: string;
+    address?: string;
+    phone?: string;
+    gst_number?: string | null;
+    thermal_printer_size?: '58mm' | '80mm';
+    invoice_prefix?: string;
     status?: 'pending_approval' | 'active' | 'suspended' | 'rejected';
+    plan_name?: string | null;
+    max_shops?: number;
 };
 
 export type User = {
@@ -24,6 +31,9 @@ export type User = {
 export type Auth = {
     user: User | null;
     roles?: string[];
+    permissions?: string[];
+    ownedShopsCount?: number;
+    maxShops?: number;
     currentShop?: ShopSummary | null;
     shops?: ShopSummary[];
 };

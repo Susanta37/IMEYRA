@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
@@ -23,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property string $phone
  * @property string $address
  * @property string $city
+ * @property string $thermal_printer_size
+ * @property string $invoice_prefix
  * @property ShopStatus $status
  * @property int|null $approved_by
  * @property Carbon|null $approved_at
@@ -43,6 +46,8 @@ use Illuminate\Support\Carbon;
     'phone',
     'address',
     'city',
+    'thermal_printer_size',
+    'invoice_prefix',
     'status',
     'approved_by',
     'approved_at',
@@ -116,5 +121,55 @@ class Shop extends Model
     public function isPendingApproval(): bool
     {
         return $this->status === ShopStatus::PendingApproval;
+    }
+
+    /**
+     * Suppliers registered for this shop branch.
+     *
+     * @return HasMany<Supplier, $this>
+     */
+    public function suppliers(): HasMany
+    {
+        return $this->hasMany(Supplier::class);
+    }
+
+    /**
+     * Catalog products owned by this shop branch.
+     *
+     * @return HasMany<Product, $this>
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    /**
+     * Serialized IMEI handset units currently held at this branch.
+     *
+     * @return HasMany<ProductImeiUnit, $this>
+     */
+    public function imeiUnits(): HasMany
+    {
+        return $this->hasMany(ProductImeiUnit::class);
+    }
+
+    /**
+     * Stock transfers dispatched from this branch.
+     *
+     * @return HasMany<StockTransfer, $this>
+     */
+    public function outgoingTransfers(): HasMany
+    {
+        return $this->hasMany(StockTransfer::class, 'from_shop_id');
+    }
+
+    /**
+     * Stock transfers destined for this branch.
+     *
+     * @return HasMany<StockTransfer, $this>
+     */
+    public function incomingTransfers(): HasMany
+    {
+        return $this->hasMany(StockTransfer::class, 'to_shop_id');
     }
 }

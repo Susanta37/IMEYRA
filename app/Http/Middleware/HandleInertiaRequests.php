@@ -40,8 +40,15 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
 
         if ($user !== null) {
-            $user->loadMissing(['roles:id,name', 'currentShop:id,plan_id,name,slug,city,status']);
+            $user->loadMissing([
+                'roles:id,name',
+                'permissions:id,name',
+                'currentShop:id,plan_id,name,slug,city,address,phone,gst_number,thermal_printer_size,invoice_prefix,status',
+                'currentShop.plan:id,name,slug,max_shops',
+            ]);
         }
+
+        $currentShop = $user?->currentShop;
 
         return [
             ...parent::share($request),
@@ -49,12 +56,22 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
                 'roles' => $user?->getRoleNames()->values()->all() ?? [],
-                'currentShop' => $user?->currentShop ? [
-                    'id' => $user->currentShop->id,
-                    'name' => $user->currentShop->name,
-                    'slug' => $user->currentShop->slug,
-                    'city' => $user->currentShop->city,
-                    'status' => $user->currentShop->status->value,
+                'permissions' => $user?->getAllPermissions()->pluck('name')->values()->all() ?? [],
+                'ownedShopsCount' => $user !== null ? $user->ownedShops()->count() : 0,
+                'maxShops' => $currentShop !== null ? $currentShop->plan->max_shops : 1,
+                'currentShop' => $currentShop !== null ? [
+                    'id' => $currentShop->id,
+                    'name' => $currentShop->name,
+                    'slug' => $currentShop->slug,
+                    'city' => $currentShop->city,
+                    'address' => $currentShop->address,
+                    'phone' => $currentShop->phone,
+                    'gst_number' => $currentShop->gst_number,
+                    'thermal_printer_size' => $currentShop->thermal_printer_size,
+                    'invoice_prefix' => $currentShop->invoice_prefix,
+                    'status' => $currentShop->status->value,
+                    'plan_name' => $currentShop->plan->name,
+                    'max_shops' => $currentShop->plan->max_shops,
                 ] : null,
                 'shops' => $user !== null
                     ? $user->shops()

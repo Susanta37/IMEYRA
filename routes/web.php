@@ -3,8 +3,12 @@
 use App\Http\Controllers\Admin\ShopApprovalController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\OnboardingController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GlobalSearchController;
-use App\Http\Controllers\ShopSwitcherController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\ShopManagementController;
+use App\Http\Controllers\StockTransferController;
+use App\Http\Middleware\EnsureActiveShopAccess;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
@@ -33,11 +37,47 @@ Route::middleware('auth')->group(function () {
     Route::get('/onboarding/pending', [OnboardingController::class, 'status'])->name('onboarding.pending');
     Route::get('/onboarding/status', [OnboardingController::class, 'status'])->name('onboarding.status');
     Route::get('/search', GlobalSearchController::class)->name('global-search');
-    Route::post('/shops/switch', ShopSwitcherController::class)->name('shops.switch');
+    Route::post('/shops/switch', [ShopManagementController::class, 'switchBranch'])->name('shops.switch');
 });
 
-Route::middleware(['auth', 'verified', 'active.shop'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+Route::middleware(['auth', 'verified', EnsureActiveShopAccess::class])->group(function () {
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('/shops', [ShopManagementController::class, 'index'])->name('shops.index');
+    Route::post('/shops', [ShopManagementController::class, 'store'])->name('shops.store');
+    Route::patch('/shops/{shop}', [ShopManagementController::class, 'update'])->name('shops.update');
+
+    Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::post('/inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
+    Route::post('/inventory/products/{product}/add-stock', [InventoryController::class, 'addStock'])->name('inventory.products.add-stock');
+    Route::get('/inventory/imei/{imei}', [InventoryController::class, 'lookupImei'])->name('inventory.imei.lookup');
+
+    Route::get('/inventory/transfers', [StockTransferController::class, 'index'])->name('inventory.transfers.index');
+    Route::post('/inventory/transfers', [StockTransferController::class, 'store'])->name('inventory.transfers.store');
+    Route::post('/inventory/transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->name('inventory.transfers.receive');
+
+    Route::get('/suppliers', [InventoryController::class, 'suppliers'])->name('suppliers.index');
+    Route::post('/suppliers', [InventoryController::class, 'storeSupplier'])->name('suppliers.store');
+
+    Route::inertia('/operations/pos', 'shop/OperationsPlaceholder', [
+        'module' => 'POS Billing',
+        'description' => 'GST invoicing, split UPI/Card/EMI checkout, and 58mm/80mm thermal printing.',
+    ])->name('operations.pos');
+
+    Route::inertia('/operations/repairs', 'shop/OperationsPlaceholder', [
+        'module' => 'Repair Job Cards',
+        'description' => 'Bench diagnostics, spare-part deduction sync, and WhatsApp status notifications.',
+    ])->name('operations.repairs');
+
+    Route::inertia('/operations/kyc', 'shop/OperationsPlaceholder', [
+        'module' => 'Used Phone KYC',
+        'description' => 'Second-hand handset buyback ledger with Aadhaar KYC and IMEI check.',
+    ])->name('operations.kyc');
+
+    Route::inertia('/staff', 'shop/OperationsPlaceholder', [
+        'module' => 'Staff & Roles',
+        'description' => 'Manage branch managers, cashiers, and technicians per store.',
+    ])->name('staff.index');
 });
 
 Route::middleware(['auth', 'role:super_admin'])
