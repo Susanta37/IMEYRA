@@ -7,6 +7,7 @@ import {
     Clock,
     CornerDownLeft,
     CreditCard,
+    FileText,
     Globe,
     LayoutGrid,
     Loader2,
@@ -38,11 +39,9 @@ import { dashboard as adminDashboard } from '@/routes/admin';
 import { edit as appearanceSettings } from '@/routes/appearance';
 import { index as inventoryIndex } from '@/routes/inventory';
 import { index as transfersIndex } from '@/routes/inventory/transfers';
-import {
-    kyc as kycRoute,
-    pos as posRoute,
-    repairs as repairsRoute,
-} from '@/routes/operations';
+import { kyc as kycRoute, repairs as repairsRoute } from '@/routes/operations';
+import { index as posIndex } from '@/routes/pos';
+import { index as posInvoicesIndex } from '@/routes/pos/invoices';
 import { edit as profileSettings } from '@/routes/profile';
 import { edit as securitySettings } from '@/routes/security';
 import {
@@ -303,8 +302,16 @@ export function GlobalSearch({
                   group: 'Pages',
                   title: 'POS Billing',
                   subtitle: 'Counter GST checkout',
-                  href: posRoute.url(),
+                  href: posIndex.url(),
                   icon: CreditCard,
+              },
+              {
+                  id: 'nav-shop-invoices',
+                  group: 'Pages',
+                  title: 'Sales Invoices',
+                  subtitle: 'Bills, thermal reprint & Udhaar',
+                  href: posInvoicesIndex.url(),
+                  icon: FileText,
               },
               {
                   id: 'nav-shop-repairs',

@@ -3,10 +3,13 @@
 use App\Http\Controllers\Admin\ShopApprovalController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\OnboardingController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryImportController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PosController;
 use App\Http\Controllers\ShopManagementController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SupplierController;
@@ -67,10 +70,16 @@ Route::middleware(['auth', 'verified', EnsureActiveShopAccess::class])->group(fu
     Route::patch('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
     Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
 
-    Route::inertia('/operations/pos', 'shop/OperationsPlaceholder', [
-        'module' => 'POS Billing',
-        'description' => 'GST invoicing, split UPI/Card/EMI checkout, and 58mm/80mm thermal printing.',
-    ])->name('operations.pos');
+    Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+    Route::get('/pos/scan', [PosController::class, 'scan'])->name('pos.scan');
+    Route::post('/pos/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
+    Route::get('/pos/invoices', [InvoiceController::class, 'index'])->name('pos.invoices.index');
+    Route::get('/pos/invoices/{invoice}', [InvoiceController::class, 'show'])->name('pos.invoices.show');
+
+    Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');
+    Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
+
+    Route::redirect('/operations/pos', '/pos')->name('operations.pos');
 
     Route::inertia('/operations/repairs', 'shop/OperationsPlaceholder', [
         'module' => 'Repair Job Cards',

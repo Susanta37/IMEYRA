@@ -7,6 +7,7 @@ import {
     Check,
     ChevronsUpDown,
     CreditCard,
+    FileText,
     LayoutGrid,
     Moon,
     Package,
@@ -55,11 +56,9 @@ import { useInitials } from '@/hooks/use-initials';
 import { dashboard } from '@/routes';
 import { index as inventoryIndex } from '@/routes/inventory';
 import { index as transfersIndex } from '@/routes/inventory/transfers';
-import {
-    kyc as kycRoute,
-    pos as posRoute,
-    repairs as repairsRoute,
-} from '@/routes/operations';
+import { kyc as kycRoute, repairs as repairsRoute } from '@/routes/operations';
+import { index as posIndex } from '@/routes/pos';
+import { index as posInvoicesIndex } from '@/routes/pos/invoices';
 import {
     index as branchesIndex,
     switchMethod as switchShopRoute,
@@ -186,9 +185,15 @@ function ShopSidebar() {
             items: [
                 {
                     title: 'POS Billing',
-                    href: posRoute.url(),
+                    href: posIndex.url(),
                     icon: CreditCard,
-                    isActive: currentUrl.startsWith(posRoute.url()),
+                    isActive: currentUrl === posIndex.url(),
+                },
+                {
+                    title: 'Sales Invoices',
+                    href: posInvoicesIndex.url(),
+                    icon: FileText,
+                    isActive: currentUrl.startsWith(posInvoicesIndex.url()),
                 },
                 {
                     title: 'Repair Job Cards',
@@ -402,7 +407,7 @@ function ShopTopbar({
                     variant="outline"
                     className="hidden h-8.5 gap-1.5 rounded-lg border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50 lg:inline-flex dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                    <Link href={posRoute.url()}>
+                    <Link href={posIndex.url()}>
                         <Receipt className="size-3.5" />
                         <span>New Bill</span>
                     </Link>
