@@ -115,6 +115,16 @@ class Product extends Model
     }
 
     /**
+     * Stock movements logged for this catalog item.
+     *
+     * @return HasMany<StockMovement, $this>
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /**
      * Synchronize stock_quantity directly from in_stock IMEI units count.
      */
     public function syncImeiStockQuantity(): void

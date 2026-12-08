@@ -75,6 +75,7 @@ interface AdminPlanRow {
     price_monthly: number;
     price_yearly: number;
     max_shops: number;
+    monthly_import_limit: number | null;
     requires_admin_approval: boolean;
     shops_count: number;
     is_active: boolean;
@@ -672,7 +673,12 @@ export default function AdminDashboard({
                                     </p>
                                 </div>
                                 <div className="mt-4 flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                                    <span>Max {plan.max_shops} branch(es)</span>
+                                    <span>
+                                        {plan.max_shops} branch •{' '}
+                                        {plan.monthly_import_limit === null
+                                            ? 'Unlimited Imports'
+                                            : `${plan.monthly_import_limit} Import/mo`}
+                                    </span>
                                     <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-200">
                                         {plan.shops_count} shop(s)
                                     </span>

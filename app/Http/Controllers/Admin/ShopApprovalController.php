@@ -59,6 +59,7 @@ class ShopApprovalController extends Controller
                 'price_monthly' => $plan->price_monthly,
                 'price_yearly' => $plan->price_yearly,
                 'max_shops' => $plan->max_shops,
+                'monthly_import_limit' => $plan->monthly_import_limit,
                 'requires_admin_approval' => $plan->requires_admin_approval,
                 'shops_count' => $plan->shops_count,
                 'is_active' => $plan->is_active,

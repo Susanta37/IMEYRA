@@ -6,8 +6,10 @@ use App\Http\Controllers\Auth\OnboardingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryImportController;
 use App\Http\Controllers\ShopManagementController;
 use App\Http\Controllers\StockTransferController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Middleware\EnsureActiveShopAccess;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
@@ -48,16 +50,22 @@ Route::middleware(['auth', 'verified', EnsureActiveShopAccess::class])->group(fu
     Route::patch('/shops/{shop}', [ShopManagementController::class, 'update'])->name('shops.update');
 
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::get('/inventory/import/template', [InventoryImportController::class, 'template'])->name('inventory.import.template');
+    Route::post('/inventory/import', [InventoryImportController::class, 'store'])->name('inventory.import.store');
     Route::post('/inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
+    Route::patch('/inventory/products/{product}', [InventoryController::class, 'updateProduct'])->name('inventory.products.update');
     Route::post('/inventory/products/{product}/add-stock', [InventoryController::class, 'addStock'])->name('inventory.products.add-stock');
+    Route::patch('/inventory/imeis/{imeiUnit}', [InventoryController::class, 'updateImeiUnit'])->name('inventory.imeis.update');
     Route::get('/inventory/imei/{imei}', [InventoryController::class, 'lookupImei'])->name('inventory.imei.lookup');
 
     Route::get('/inventory/transfers', [StockTransferController::class, 'index'])->name('inventory.transfers.index');
     Route::post('/inventory/transfers', [StockTransferController::class, 'store'])->name('inventory.transfers.store');
     Route::post('/inventory/transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->name('inventory.transfers.receive');
 
-    Route::get('/suppliers', [InventoryController::class, 'suppliers'])->name('suppliers.index');
-    Route::post('/suppliers', [InventoryController::class, 'storeSupplier'])->name('suppliers.store');
+    Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+    Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+    Route::patch('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+    Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
 
     Route::inertia('/operations/pos', 'shop/OperationsPlaceholder', [
         'module' => 'POS Billing',

@@ -26,6 +26,7 @@ class PlanFactory extends Factory
             'price_monthly' => 1999,
             'price_yearly' => 1599,
             'max_shops' => 1,
+            'monthly_import_limit' => 1,
             'requires_admin_approval' => false,
             'features' => [
                 'IMEI & Serial Tracking',
@@ -41,7 +42,16 @@ class PlanFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'price_monthly' => 0,
             'price_yearly' => 0,
+            'monthly_import_limit' => 1,
             'requires_admin_approval' => true,
+        ]);
+    }
+
+    public function unlimitedImports(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'max_shops' => 10,
+            'monthly_import_limit' => null,
         ]);
     }
 }

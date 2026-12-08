@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Enums\ImeiStatus;
 use App\Enums\ProductCategory;
 use App\Enums\ShopStatus;
+use App\Enums\TrackingType;
 use App\Http\Requests\Inventory\AddStockRequest;
 use App\Http\Requests\Inventory\StoreProductRequest;
-use App\Http\Requests\Inventory\StoreSupplierRequest;
+use App\Http\Requests\Inventory\UpdateImeiUnitRequest;
+use App\Http\Requests\Inventory\UpdateProductRequest;
+use App\Models\InventoryImport;
 use App\Models\Product;
 use App\Models\ProductImeiUnit;
 use App\Models\Shop;
 use App\Models\Supplier;
+use App\Services\InventoryImportService;
 use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +26,10 @@ use Inertia\Response;
 
 class InventoryController extends Controller
 {
-    public function __construct(public InventoryService $inventoryService) {}
+    public function __construct(
+        public InventoryService $inventoryService,
+        public InventoryImportService $importService,
+    ) {}
 
     /**
      * Display paginated inventory catalog with IMEI/SKU filters and batch inspection.
@@ -32,7 +39,7 @@ class InventoryController extends Controller
         $user = $request->user();
         abort_if($user === null, 403);
 
-        $activeShop = $user->currentShop()->firstOrFail();
+        $activeShop = $user->currentShop()->with('plan')->firstOrFail();
         $search = trim($request->string('search')->toString() ?: $request->string('q')->toString());
         $category = $request->string('category')->toString();
         $brand = $request->string('brand')->toString();
@@ -44,8 +51,8 @@ class InventoryController extends Controller
             ->where('shop_id', $activeShop->id)
             ->with([
                 'imeiUnits' => fn ($imeiQuery) => $imeiQuery
-                    ->where('status', ImeiStatus::InStock)
-                    ->with('supplier:id,name')
+                    ->with('supplier:id,name,company_name')
+                    ->orderByRaw("CASE WHEN status = 'in_stock' THEN 0 ELSE 1 END")
                     ->orderBy('purchased_at'),
             ]);
 
@@ -95,6 +102,7 @@ class InventoryController extends Controller
             ->through(function (Product $product): array {
                 $imeiUnits = $product->imeiUnits->map(function (ProductImeiUnit $unit): array {
                     $ageDays = (int) $unit->purchased_at->diffInDays(now());
+                    $isDeadStock = $unit->status === ImeiStatus::InStock && $ageDays > 45;
 
                     return [
                         'id' => $unit->id,
@@ -112,8 +120,11 @@ class InventoryController extends Controller
                         'status_label' => $unit->status->label(),
                         'purchased_at' => $unit->purchased_at->toDateString(),
                         'age_days' => $ageDays,
-                        'is_dead_stock' => $ageDays > 45,
+                        'is_dead_stock' => $isDeadStock,
+                        'supplier_id' => $unit->supplier_id,
                         'supplier_name' => $unit->supplier?->name,
+                        'supplier_company' => $unit->supplier?->company_name,
+                        'purchase_invoice_no' => $unit->purchase_invoice_no,
                     ];
                 })->values()->all();
 
@@ -151,8 +162,17 @@ class InventoryController extends Controller
 
         $suppliers = Supplier::query()
             ->where('shop_id', $activeShop->id)
+            ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'company_name', 'phone'])
+            ->get(['id', 'name', 'company_name', 'phone', 'supplier_type'])
+            ->map(fn (Supplier $supplier): array => [
+                'id' => $supplier->id,
+                'name' => $supplier->name,
+                'company_name' => $supplier->company_name,
+                'phone' => $supplier->phone,
+                'supplier_type' => $supplier->supplier_type->value,
+                'supplier_type_label' => $supplier->supplier_type->label(),
+            ])
             ->values()
             ->all();
 
@@ -175,11 +195,32 @@ class InventoryController extends Controller
             ->pluck('total', 'category')
             ->all();
 
+        $recentImports = InventoryImport::query()
+            ->with('user:id,name')
+            ->where('shop_id', $activeShop->id)
+            ->latest()
+            ->limit(6)
+            ->get()
+            ->map(fn (InventoryImport $import): array => [
+                'id' => $import->id,
+                'file_name' => $import->file_name,
+                'products_created' => $import->products_created,
+                'imei_units_imported' => $import->imei_units_imported,
+                'sku_units_imported' => $import->sku_units_imported,
+                'rows_processed' => $import->rows_processed,
+                'user_name' => $import->user->name,
+                'created_at' => $import->created_at?->toFormattedDateString(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('shop/Inventory/Index', [
             'products' => $products,
             'brands' => $brands,
             'suppliers' => $suppliers,
             'otherBranches' => $otherBranches,
+            'importQuota' => $this->importService->getQuotaSummary($activeShop),
+            'recentImports' => $recentImports,
             'categoryCounts' => [
                 'all' => array_sum($categoryCountsRaw),
                 ProductCategory::NewPhone->value => (int) ($categoryCountsRaw[ProductCategory::NewPhone->value] ?? 0),
@@ -205,8 +246,8 @@ class InventoryController extends Controller
         $user = $request->user();
         abort_if($user === null, 403);
 
-        $activeShop = $user->currentShop()->firstOrFail();
-        $product = $this->inventoryService->createProductWithOptionalImeis($activeShop, $request->validated());
+        $activeShop = $user->currentShop()->with('plan')->firstOrFail();
+        $product = $this->inventoryService->createProductWithOptionalImeis($activeShop, $request->validated(), $user->id);
 
         return redirect()->back()->with('status', "Added {$product->name} ({$product->stock_quantity} in stock).");
     }
@@ -220,9 +261,74 @@ class InventoryController extends Controller
         abort_if($user === null, 403);
         abort_if($product->shop_id !== $user->current_shop_id, 403);
 
-        $updated = $this->inventoryService->addStock($product, $request->validated());
+        $updated = $this->inventoryService->addStock($product, $request->validated(), $user->id);
 
         return redirect()->back()->with('status', "Stock updated for {$updated->name} ({$updated->stock_quantity} in stock).");
+    }
+
+    /**
+     * Update catalog product details and bulk SKU stock quantity when applicable.
+     */
+    public function updateProduct(UpdateProductRequest $request, Product $product): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+        abort_if($product->shop_id !== $user->current_shop_id, 403);
+
+        $validated = $request->validated();
+        $attributes = [
+            'name' => $validated['name'],
+            'brand' => $validated['brand'],
+            'model_number' => $validated['model_number'] ?? null,
+            'category' => $validated['category'],
+            'sku_code' => $validated['sku_code'],
+            'hsn_code' => $validated['hsn_code'] ?? null,
+            'gst_rate' => $validated['gst_rate'],
+            'purchase_price' => $validated['purchase_price'],
+            'selling_price' => $validated['selling_price'],
+            'min_stock_alert' => $validated['min_stock_alert'],
+        ];
+
+        if ($product->tracking_type === TrackingType::Sku && array_key_exists('stock_quantity', $validated) && $validated['stock_quantity'] !== null) {
+            $attributes['stock_quantity'] = (int) $validated['stock_quantity'];
+        }
+
+        $product->forceFill($attributes)->save();
+
+        return redirect()->back()->with('status', "Updated product details for {$product->name}.");
+    }
+
+    /**
+     * Update an individual serialized IMEI unit's details and re-sync branch stock count.
+     */
+    public function updateImeiUnit(UpdateImeiUnitRequest $request, ProductImeiUnit $imeiUnit): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+        abort_if($imeiUnit->shop_id !== $user->current_shop_id, 403);
+        abort_if(in_array($imeiUnit->status, [ImeiStatus::InTransfer, ImeiStatus::Sold], true), 422, 'Cannot edit an IMEI that is already sold or in transit.');
+
+        $validated = $request->validated();
+
+        $imeiUnit->forceFill([
+            'imei_1' => trim((string) $validated['imei_1']),
+            'imei_2' => ! empty($validated['imei_2']) ? trim((string) $validated['imei_2']) : null,
+            'serial_number' => ! empty($validated['serial_number']) ? trim((string) $validated['serial_number']) : null,
+            'color' => $validated['color'] ?? null,
+            'ram_storage' => $validated['ram_storage'] ?? null,
+            'condition' => $validated['condition'],
+            'purchase_price' => $validated['purchase_price'],
+            'selling_price' => $validated['selling_price'],
+            'warranty_months' => (int) $validated['warranty_months'],
+            'purchased_at' => $validated['purchased_at'],
+            'supplier_id' => ! empty($validated['supplier_id']) ? (int) $validated['supplier_id'] : null,
+            'purchase_invoice_no' => ! empty($validated['purchase_invoice_no']) ? trim((string) $validated['purchase_invoice_no']) : null,
+            'status' => $validated['status'],
+        ])->save();
+
+        $imeiUnit->product->syncImeiStockQuantity();
+
+        return redirect()->back()->with('status', "Updated IMEI {$imeiUnit->imei_1} details.");
     }
 
     /**
@@ -242,57 +348,5 @@ class InventoryController extends Controller
         }
 
         return response()->json(['imei' => $result]);
-    }
-
-    /**
-     * Display suppliers scoped to the active shop branch.
-     */
-    public function suppliers(Request $request): Response
-    {
-        $user = $request->user();
-        abort_if($user === null, 403);
-
-        $activeShop = $user->currentShop()->firstOrFail();
-
-        $suppliers = Supplier::query()
-            ->where('shop_id', $activeShop->id)
-            ->withCount('imeiUnits')
-            ->latest()
-            ->get()
-            ->map(fn (Supplier $supplier): array => [
-                'id' => $supplier->id,
-                'name' => $supplier->name,
-                'company_name' => $supplier->company_name,
-                'phone' => $supplier->phone,
-                'gst_number' => $supplier->gst_number,
-                'address' => $supplier->address,
-                'opening_balance' => (float) $supplier->opening_balance,
-                'imei_units_count' => $supplier->imei_units_count,
-            ])
-            ->values()
-            ->all();
-
-        return Inertia::render('shop/Suppliers/Index', [
-            'suppliers' => $suppliers,
-        ]);
-    }
-
-    /**
-     * Create a supplier scoped to the active shop branch.
-     */
-    public function storeSupplier(StoreSupplierRequest $request): RedirectResponse
-    {
-        $user = $request->user();
-        abort_if($user === null, 403);
-
-        $activeShop = $user->currentShop()->firstOrFail();
-
-        $supplier = Supplier::query()->create([
-            ...$request->validated(),
-            'shop_id' => $activeShop->id,
-            'opening_balance' => $request->validated('opening_balance') ?? 0,
-        ]);
-
-        return redirect()->back()->with('status', "Supplier {$supplier->name} added.");
     }
 }

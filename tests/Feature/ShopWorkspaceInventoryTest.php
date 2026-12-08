@@ -313,3 +313,106 @@ test('inter-branch stock transfer moves imei units from source to destination br
         ->and($destinationProduct->stock_quantity)->toBe(1)
         ->and($unit2->fresh()?->shop_id)->toBe($branchA->id);
 });
+
+test('owner can edit catalog products and individual imei unit details with stock count sync', function () {
+    $proPlan = Plan::query()->where('slug', 'pro-shop')->firstOrFail();
+    $owner = User::factory()->create();
+    $owner->assignRole('shop_owner');
+
+    $shop = Shop::factory()->create([
+        'owner_id' => $owner->id,
+        'plan_id' => $proPlan->id,
+        'status' => ShopStatus::Active,
+    ]);
+    $shop->users()->attach($owner->id, ['role_in_shop' => 'shop_owner', 'is_default' => true]);
+    $owner->forceFill(['current_shop_id' => $shop->id])->save();
+
+    $supplier = Supplier::factory()->create(['shop_id' => $shop->id, 'name' => 'Apex Mobiles']);
+
+    $phone = Product::factory()->create([
+        'shop_id' => $shop->id,
+        'name' => 'Pixel 8',
+        'brand' => 'Google',
+        'sku_code' => 'GOO-PX8',
+        'tracking_type' => TrackingType::Imei,
+        'stock_quantity' => 2,
+    ]);
+
+    $unit1 = ProductImeiUnit::factory()->create([
+        'shop_id' => $shop->id,
+        'product_id' => $phone->id,
+        'imei_1' => '357777777777771',
+        'color' => 'Hazel',
+        'status' => ImeiStatus::InStock,
+    ]);
+    ProductImeiUnit::factory()->create([
+        'shop_id' => $shop->id,
+        'product_id' => $phone->id,
+        'imei_1' => '357777777777772',
+        'status' => ImeiStatus::InStock,
+    ]);
+
+    // Update product metadata
+    $this->actingAs($owner)
+        ->patch(route('inventory.products.update', $phone), [
+            'name' => 'Google Pixel 8 5G',
+            'brand' => 'Google',
+            'model_number' => 'GKWS6',
+            'category' => ProductCategory::NewPhone->value,
+            'sku_code' => 'GOO-PX8-5G',
+            'hsn_code' => '85171300',
+            'gst_rate' => 18,
+            'purchase_price' => 54000,
+            'selling_price' => 64999,
+            'min_stock_alert' => 2,
+        ])
+        ->assertRedirect();
+
+    expect($phone->fresh()?->name)->toBe('Google Pixel 8 5G')
+        ->and($phone->fresh()?->sku_code)->toBe('GOO-PX8-5G');
+
+    // Update IMEI unit details and mark reserved -> stock_quantity drops from 2 to 1
+    $this->actingAs($owner)
+        ->patch(route('inventory.imeis.update', $unit1), [
+            'imei_1' => '357777777777771',
+            'imei_2' => '357777777777779',
+            'serial_number' => 'SN-PX8-001',
+            'color' => 'Obsidian',
+            'ram_storage' => '8GB / 256GB',
+            'condition' => 'open_box',
+            'purchase_price' => 53000,
+            'selling_price' => 62500,
+            'warranty_months' => 11,
+            'purchased_at' => now()->subDays(10)->toDateString(),
+            'supplier_id' => $supplier->id,
+            'status' => ImeiStatus::Reserved->value,
+        ])
+        ->assertRedirect();
+
+    $unit1->refresh();
+    expect($unit1->color)->toBe('Obsidian')
+        ->and($unit1->ram_storage)->toBe('8GB / 256GB')
+        ->and($unit1->imei_2)->toBe('357777777777779')
+        ->and($unit1->supplier_id)->toBe($supplier->id)
+        ->and($unit1->status)->toBe(ImeiStatus::Reserved)
+        ->and($phone->fresh()?->stock_quantity)->toBe(1);
+
+    // Other owner cannot edit this unit
+    $otherOwner = User::factory()->create();
+    $otherOwner->assignRole('shop_owner');
+    $otherShop = Shop::factory()->create(['owner_id' => $otherOwner->id, 'status' => ShopStatus::Active]);
+    $otherShop->users()->attach($otherOwner->id, ['role_in_shop' => 'shop_owner', 'is_default' => true]);
+    $otherOwner->forceFill(['current_shop_id' => $otherShop->id])->save();
+
+    $this->actingAs($otherOwner)
+        ->patch(route('inventory.imeis.update', $unit1), [
+            'imei_1' => '357777777777771',
+            'condition' => 'brand_new',
+            'purchase_price' => 50000,
+            'selling_price' => 60000,
+            'warranty_months' => 12,
+            'purchased_at' => now()->toDateString(),
+            'status' => ImeiStatus::InStock->value,
+        ])
+        ->assertForbidden();
+});

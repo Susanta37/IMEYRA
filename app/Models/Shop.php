@@ -172,4 +172,14 @@ class Shop extends Model
     {
         return $this->hasMany(StockTransfer::class, 'to_shop_id');
     }
+
+    /**
+     * Excel/CSV inventory imports executed for this branch.
+     *
+     * @return HasMany<InventoryImport, $this>
+     */
+    public function inventoryImports(): HasMany
+    {
+        return $this->hasMany(InventoryImport::class);
+    }
 }

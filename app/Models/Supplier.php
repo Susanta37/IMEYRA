@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SupplierType;
 use Database\Factories\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,9 +17,14 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string|null $company_name
  * @property string $phone
+ * @property string|null $email
  * @property string|null $gst_number
+ * @property SupplierType $supplier_type
+ * @property string|null $city
  * @property string|null $address
  * @property string $opening_balance
+ * @property string|null $notes
+ * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Shop $shop
@@ -28,9 +34,14 @@ use Illuminate\Support\Carbon;
     'name',
     'company_name',
     'phone',
+    'email',
     'gst_number',
+    'supplier_type',
+    'city',
     'address',
     'opening_balance',
+    'notes',
+    'is_active',
 ])]
 class Supplier extends Model
 {
@@ -45,7 +56,9 @@ class Supplier extends Model
     protected function casts(): array
     {
         return [
+            'supplier_type' => SupplierType::class,
             'opening_balance' => 'decimal:2',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -67,5 +80,15 @@ class Supplier extends Model
     public function imeiUnits(): HasMany
     {
         return $this->hasMany(ProductImeiUnit::class);
+    }
+
+    /**
+     * Bulk and serialized stock movements attributed to this supplier.
+     *
+     * @return HasMany<StockMovement, $this>
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
     }
 }

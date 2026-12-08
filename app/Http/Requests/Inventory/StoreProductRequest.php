@@ -66,6 +66,7 @@ class StoreProductRequest extends FormRequest
                 'integer',
                 Rule::exists(Supplier::class, 'id')->where('shop_id', $shopId),
             ],
+            'purchase_invoice_no' => ['nullable', 'string', 'max:100'],
             'imei_units' => ['nullable', 'array'],
             'imei_units.*.imei_1' => [
                 'required',

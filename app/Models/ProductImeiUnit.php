@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $shop_id
  * @property int $product_id
  * @property int|null $supplier_id
+ * @property string|null $purchase_invoice_no
  * @property string $imei_1
  * @property string|null $imei_2
  * @property string|null $serial_number
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
     'shop_id',
     'product_id',
     'supplier_id',
+    'purchase_invoice_no',
     'imei_1',
     'imei_2',
     'serial_number',

@@ -6,11 +6,13 @@ use App\Enums\ImeiCondition;
 use App\Enums\ImeiStatus;
 use App\Enums\ProductCategory;
 use App\Enums\ShopStatus;
+use App\Enums\StockMovementType;
 use App\Enums\StockTransferStatus;
 use App\Enums\TrackingType;
 use App\Models\Product;
 use App\Models\ProductImeiUnit;
 use App\Models\Shop;
+use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Models\User;
@@ -205,11 +207,14 @@ class InventoryService
      *
      * @param  array<string, mixed>  $validated
      */
-    public function createProductWithOptionalImeis(Shop $shop, array $validated): Product
+    public function createProductWithOptionalImeis(Shop $shop, array $validated, ?int $userId = null): Product
     {
-        return DB::transaction(function () use ($shop, $validated): Product {
+        return DB::transaction(function () use ($shop, $validated, $userId): Product {
             $trackingType = TrackingType::from((string) $validated['tracking_type']);
             $imeiUnits = is_array($validated['imei_units'] ?? null) ? $validated['imei_units'] : [];
+            $supplierId = ! empty($validated['supplier_id']) ? (int) $validated['supplier_id'] : null;
+            $invoiceNo = ! empty($validated['purchase_invoice_no']) ? trim((string) $validated['purchase_invoice_no']) : null;
+            $skuQuantity = $trackingType === TrackingType::Sku ? (int) ($validated['stock_quantity'] ?? 0) : 0;
 
             $product = Product::query()->create([
                 'shop_id' => $shop->id,
@@ -224,15 +229,37 @@ class InventoryService
                 'purchase_price' => $validated['purchase_price'],
                 'selling_price' => $validated['selling_price'],
                 'min_stock_alert' => (int) ($validated['min_stock_alert'] ?? 3),
-                'stock_quantity' => $trackingType === TrackingType::Sku
-                    ? (int) ($validated['stock_quantity'] ?? 0)
-                    : 0,
+                'stock_quantity' => $skuQuantity,
                 'is_active' => true,
             ]);
 
             if ($trackingType === TrackingType::Imei && $imeiUnits !== []) {
-                $this->insertImeiBatch($shop, $product, $imeiUnits, $validated['supplier_id'] ?? null);
+                $this->insertImeiBatch($shop, $product, $imeiUnits, $supplierId, $invoiceNo);
                 $product->syncImeiStockQuantity();
+
+                StockMovement::query()->create([
+                    'shop_id' => $shop->id,
+                    'product_id' => $product->id,
+                    'supplier_id' => $supplierId,
+                    'user_id' => $userId ?? $shop->owner_id,
+                    'type' => StockMovementType::StockIn->value,
+                    'quantity' => count($imeiUnits),
+                    'unit_cost' => $product->purchase_price,
+                    'purchase_invoice_no' => $invoiceNo,
+                    'notes' => 'Opening IMEI batch',
+                ]);
+            } elseif ($trackingType === TrackingType::Sku && $skuQuantity > 0) {
+                StockMovement::query()->create([
+                    'shop_id' => $shop->id,
+                    'product_id' => $product->id,
+                    'supplier_id' => $supplierId,
+                    'user_id' => $userId ?? $shop->owner_id,
+                    'type' => StockMovementType::StockIn->value,
+                    'quantity' => $skuQuantity,
+                    'unit_cost' => $product->purchase_price,
+                    'purchase_invoice_no' => $invoiceNo,
+                    'notes' => 'Opening SKU stock',
+                ]);
             }
 
             return $product->fresh() ?? $product;
@@ -244,10 +271,12 @@ class InventoryService
      *
      * @param  array<string, mixed>  $validated
      */
-    public function addStock(Product $product, array $validated): Product
+    public function addStock(Product $product, array $validated, ?int $userId = null): Product
     {
-        return DB::transaction(function () use ($product, $validated): Product {
+        return DB::transaction(function () use ($product, $validated, $userId): Product {
             $shop = $product->shop;
+            $supplierId = ! empty($validated['supplier_id']) ? (int) $validated['supplier_id'] : null;
+            $invoiceNo = ! empty($validated['purchase_invoice_no']) ? trim((string) $validated['purchase_invoice_no']) : null;
 
             if ($product->tracking_type === TrackingType::Imei) {
                 $imeiUnits = is_array($validated['imei_units'] ?? null) ? $validated['imei_units'] : [];
@@ -257,8 +286,20 @@ class InventoryService
                     ]);
                 }
 
-                $this->insertImeiBatch($shop, $product, $imeiUnits, $validated['supplier_id'] ?? null);
+                $this->insertImeiBatch($shop, $product, $imeiUnits, $supplierId, $invoiceNo);
                 $product->syncImeiStockQuantity();
+
+                StockMovement::query()->create([
+                    'shop_id' => $shop->id,
+                    'product_id' => $product->id,
+                    'supplier_id' => $supplierId,
+                    'user_id' => $userId ?? $shop->owner_id,
+                    'type' => StockMovementType::StockIn->value,
+                    'quantity' => count($imeiUnits),
+                    'unit_cost' => $product->purchase_price,
+                    'purchase_invoice_no' => $invoiceNo,
+                    'notes' => 'Added IMEI stock batch',
+                ]);
             } else {
                 $qty = (int) ($validated['quantity'] ?? 0);
                 if ($qty < 1) {
@@ -268,6 +309,18 @@ class InventoryService
                 }
 
                 $product->increment('stock_quantity', $qty);
+
+                StockMovement::query()->create([
+                    'shop_id' => $shop->id,
+                    'product_id' => $product->id,
+                    'supplier_id' => $supplierId,
+                    'user_id' => $userId ?? $shop->owner_id,
+                    'type' => StockMovementType::StockIn->value,
+                    'quantity' => $qty,
+                    'unit_cost' => $product->purchase_price,
+                    'purchase_invoice_no' => $invoiceNo,
+                    'notes' => 'Added bulk SKU stock',
+                ]);
             }
 
             return $product->fresh() ?? $product;
@@ -530,13 +583,19 @@ class InventoryService
      *
      * @param  array<int, array<string, mixed>>  $imeiUnits
      */
-    private function insertImeiBatch(Shop $shop, Product $product, array $imeiUnits, mixed $supplierId): void
-    {
+    private function insertImeiBatch(
+        Shop $shop,
+        Product $product,
+        array $imeiUnits,
+        mixed $supplierId,
+        ?string $purchaseInvoiceNo = null,
+    ): void {
         foreach ($imeiUnits as $unit) {
             ProductImeiUnit::query()->create([
                 'shop_id' => $shop->id,
                 'product_id' => $product->id,
                 'supplier_id' => $unit['supplier_id'] ?? ($supplierId !== null ? (int) $supplierId : null),
+                'purchase_invoice_no' => $unit['purchase_invoice_no'] ?? $purchaseInvoiceNo,
                 'imei_1' => trim((string) $unit['imei_1']),
                 'imei_2' => ! empty($unit['imei_2']) ? trim((string) $unit['imei_2']) : null,
                 'serial_number' => ! empty($unit['serial_number']) ? trim((string) $unit['serial_number']) : null,

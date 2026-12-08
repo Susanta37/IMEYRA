@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int $price_monthly
  * @property int $price_yearly
  * @property int $max_shops
+ * @property int|null $monthly_import_limit
  * @property bool $requires_admin_approval
  * @property array<int, string> $features
  * @property bool $is_active
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
     'price_monthly',
     'price_yearly',
     'max_shops',
+    'monthly_import_limit',
     'requires_admin_approval',
     'features',
     'is_active',
@@ -49,6 +51,7 @@ class Plan extends Model
             'price_monthly' => 'integer',
             'price_yearly' => 'integer',
             'max_shops' => 'integer',
+            'monthly_import_limit' => 'integer',
             'requires_admin_approval' => 'boolean',
             'features' => 'array',
             'is_active' => 'boolean',
@@ -82,6 +85,7 @@ class Plan extends Model
                 'price_monthly',
                 'price_yearly',
                 'max_shops',
+                'monthly_import_limit',
                 'requires_admin_approval',
                 'features',
             ]);

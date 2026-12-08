@@ -4,14 +4,23 @@ import {
     Barcode,
     CheckCircle2,
     Clock,
+    Download,
+    FileSpreadsheet,
     Package,
+    Pencil,
     Plus,
     ScanLine,
     Search,
     Smartphone,
     Trash2,
+    Upload,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    OptionalSupplierFields,
+    QuickAddSupplierModal,
+    type QuickSupplierOption,
+} from '@/components/inventory/QuickAddSupplierModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -43,8 +52,14 @@ import {
 import { cn } from '@/lib/utils';
 import { index as inventoryIndex } from '@/routes/inventory';
 import {
+    store as storeImportRoute,
+    template as importTemplateRoute,
+} from '@/routes/inventory/import';
+import { update as updateImeiRoute } from '@/routes/inventory/imeis';
+import {
     addStock as addStockRoute,
     store as storeProductRoute,
+    update as updateProductRoute,
 } from '@/routes/inventory/products';
 import { store as storeTransferRoute } from '@/routes/inventory/transfers';
 
@@ -65,7 +80,10 @@ interface ImeiUnitRow {
     purchased_at: string;
     age_days: number;
     is_dead_stock: boolean;
+    supplier_id: number | null;
     supplier_name: string | null;
+    supplier_company: string | null;
+    purchase_invoice_no: string | null;
 }
 
 interface ProductRow {
@@ -89,13 +107,6 @@ interface ProductRow {
     imei_units: ImeiUnitRow[];
 }
 
-interface SupplierOption {
-    id: number;
-    name: string;
-    company_name: string | null;
-    phone: string;
-}
-
 interface BranchOption {
     id: number;
     name: string;
@@ -108,6 +119,27 @@ interface PaginationLink {
     active: boolean;
 }
 
+interface ImportQuotaSummary {
+    plan_name: string;
+    limit: number | null;
+    used: number;
+    remaining: number | null;
+    is_unlimited: boolean;
+    can_import: boolean;
+    resets_at: string;
+}
+
+interface RecentImportRow {
+    id: number;
+    file_name: string;
+    products_created: number;
+    imei_units_imported: number;
+    sku_units_imported: number;
+    rows_processed: number;
+    user_name: string;
+    created_at: string | null;
+}
+
 interface InventoryPageProps {
     products: {
         data: ProductRow[];
@@ -115,8 +147,10 @@ interface InventoryPageProps {
         total: number;
     };
     brands: string[];
-    suppliers: SupplierOption[];
+    suppliers: QuickSupplierOption[];
     otherBranches: BranchOption[];
+    importQuota: ImportQuotaSummary;
+    recentImports: RecentImportRow[];
     categoryCounts: {
         all: number;
         new_phone: number;
@@ -162,17 +196,33 @@ export default function InventoryIndex({
     brands,
     suppliers,
     otherBranches,
+    importQuota,
+    recentImports,
     categoryCounts,
     filters,
 }: InventoryPageProps) {
     const { props, url } = usePage();
     const { flash } = props;
     const [searchText, setSearchText] = useState(filters.search);
+    const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [addDrawerOpen, setAddDrawerOpen] = useState(
         url.includes('action=add'),
     );
-    const [selectedProductForImeis, setSelectedProductForImeis] =
-        useState<ProductRow | null>(null);
+    const [selectedImeiProductId, setSelectedImeiProductId] = useState<
+        number | null
+    >(null);
+    const selectedProductForImeis =
+        selectedImeiProductId !== null
+            ? (products.data.find(
+                  (item) => item.id === selectedImeiProductId,
+              ) ?? null)
+            : null;
+    const [editingProduct, setEditingProduct] = useState<ProductRow | null>(
+        null,
+    );
+    const [editingImeiUnit, setEditingImeiUnit] = useState<ImeiUnitRow | null>(
+        null,
+    );
     const [addStockProduct, setAddStockProduct] = useState<ProductRow | null>(
         null,
     );
@@ -185,6 +235,19 @@ export default function InventoryIndex({
     );
     const [transferNotes, setTransferNotes] = useState('');
     const [transferSubmitting, setTransferSubmitting] = useState(false);
+    const [addedSuppliers, setAddedSuppliers] = useState<QuickSupplierOption[]>(
+        [],
+    );
+    const [quickAddTarget, setQuickAddTarget] = useState<
+        'product' | 'restock' | null
+    >(null);
+
+    const supplierOptions: QuickSupplierOption[] = [
+        ...suppliers,
+        ...addedSuppliers.filter(
+            (extra) => !suppliers.some((existing) => existing.id === extra.id),
+        ),
+    ];
 
     // Draft scanner state inside Add Product drawer
     const [scanInput, setScanInput] = useState('');
@@ -207,6 +270,7 @@ export default function InventoryIndex({
         min_stock_alert: string;
         stock_quantity: string;
         supplier_id: string;
+        purchase_invoice_no: string;
         imei_units: DraftImeiUnit[];
     }>({
         name: '',
@@ -222,6 +286,7 @@ export default function InventoryIndex({
         min_stock_alert: '3',
         stock_quantity: '10',
         supplier_id: '',
+        purchase_invoice_no: '',
         imei_units: [],
     });
 
@@ -237,12 +302,116 @@ export default function InventoryIndex({
     const restockForm = useForm<{
         quantity: string;
         supplier_id: string;
+        purchase_invoice_no: string;
         imei_units: DraftImeiUnit[];
     }>({
         quantity: '5',
         supplier_id: '',
+        purchase_invoice_no: '',
         imei_units: [],
     });
+
+    const importForm = useForm<{
+        file: File | null;
+        supplier_id: string;
+    }>({
+        file: null,
+        supplier_id: '',
+    });
+
+    const editProductForm = useForm<{
+        name: string;
+        brand: string;
+        model_number: string;
+        category: string;
+        sku_code: string;
+        hsn_code: string;
+        gst_rate: string;
+        purchase_price: string;
+        selling_price: string;
+        min_stock_alert: string;
+        stock_quantity: string;
+    }>({
+        name: '',
+        brand: '',
+        model_number: '',
+        category: 'new_phone',
+        sku_code: '',
+        hsn_code: '',
+        gst_rate: '18',
+        purchase_price: '0',
+        selling_price: '0',
+        min_stock_alert: '3',
+        stock_quantity: '0',
+    });
+
+    const editImeiForm = useForm<{
+        imei_1: string;
+        imei_2: string;
+        serial_number: string;
+        color: string;
+        ram_storage: string;
+        condition: string;
+        purchase_price: string;
+        selling_price: string;
+        warranty_months: string;
+        purchased_at: string;
+        supplier_id: string;
+        purchase_invoice_no: string;
+        status: string;
+    }>({
+        imei_1: '',
+        imei_2: '',
+        serial_number: '',
+        color: '',
+        ram_storage: '',
+        condition: 'brand_new',
+        purchase_price: '0',
+        selling_price: '0',
+        warranty_months: '12',
+        purchased_at: '',
+        supplier_id: '',
+        purchase_invoice_no: '',
+        status: 'in_stock',
+    });
+
+    const openEditProduct = (product: ProductRow) => {
+        setEditingProduct(product);
+        editProductForm.clearErrors();
+        editProductForm.setData({
+            name: product.name,
+            brand: product.brand,
+            model_number: product.model_number ?? '',
+            category: product.category,
+            sku_code: product.sku_code,
+            hsn_code: product.hsn_code ?? '',
+            gst_rate: String(product.gst_rate),
+            purchase_price: String(product.purchase_price),
+            selling_price: String(product.selling_price),
+            min_stock_alert: String(product.min_stock_alert),
+            stock_quantity: String(product.stock_quantity),
+        });
+    };
+
+    const openEditImeiUnit = (unit: ImeiUnitRow) => {
+        setEditingImeiUnit(unit);
+        editImeiForm.clearErrors();
+        editImeiForm.setData({
+            imei_1: unit.imei_1,
+            imei_2: unit.imei_2 ?? '',
+            serial_number: unit.serial_number ?? '',
+            color: unit.color ?? '',
+            ram_storage: unit.ram_storage ?? '',
+            condition: unit.condition,
+            purchase_price: String(unit.purchase_price),
+            selling_price: String(unit.selling_price),
+            warranty_months: String(unit.warranty_months),
+            purchased_at: unit.purchased_at,
+            supplier_id: unit.supplier_id ? String(unit.supplier_id) : '',
+            purchase_invoice_no: unit.purchase_invoice_no ?? '',
+            status: unit.status,
+        });
+    };
 
     const applyFilter = (overrides: Partial<typeof filters>) => {
         const next = { ...filters, ...overrides };
@@ -368,12 +537,56 @@ export default function InventoryIndex({
                 preserveScroll: true,
                 onSuccess: () => {
                     setTransferringUnit(null);
-                    setSelectedProductForImeis(null);
+                    setSelectedImeiProductId(null);
                     setTransferNotes('');
                 },
                 onFinish: () => setTransferSubmitting(false),
             },
         );
+    };
+
+    const handleEditProductSubmit = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!editingProduct) {
+            return;
+        }
+
+        editProductForm.patch(updateProductRoute.url(editingProduct.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditingProduct(null);
+            },
+        });
+    };
+
+    const handleEditImeiSubmit = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!editingImeiUnit) {
+            return;
+        }
+
+        editImeiForm.patch(updateImeiRoute.url(editingImeiUnit.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditingImeiUnit(null);
+            },
+        });
+    };
+
+    const handleExcelImportSubmit = (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!importForm.data.file) {
+            return;
+        }
+
+        importForm.post(storeImportRoute.url(), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setImportDialogOpen(false);
+                importForm.reset();
+            },
+        });
     };
 
     return (
@@ -393,7 +606,31 @@ export default function InventoryIndex({
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setImportDialogOpen(true)}
+                            className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                            <FileSpreadsheet className="mr-1.5 size-4 text-emerald-600 dark:text-emerald-400" />
+                            <span>Import Excel</span>
+                            <Badge
+                                variant="secondary"
+                                className={cn(
+                                    'ml-2 px-1.5 py-0 text-[10px] tabular-nums',
+                                    importQuota.is_unlimited
+                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                        : importQuota.can_import
+                                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+                                )}
+                            >
+                                {importQuota.is_unlimited
+                                    ? 'Unlimited'
+                                    : `${importQuota.remaining} left`}
+                            </Badge>
+                        </Button>
                         <Button
                             type="button"
                             onClick={() => setAddDrawerOpen(true)}
@@ -671,8 +908,8 @@ export default function InventoryIndex({
                                                                 size="sm"
                                                                 variant="outline"
                                                                 onClick={() =>
-                                                                    setSelectedProductForImeis(
-                                                                        product,
+                                                                    setSelectedImeiProductId(
+                                                                        product.id,
                                                                     )
                                                                 }
                                                                 className="h-7 px-2.5 text-xs"
@@ -681,6 +918,20 @@ export default function InventoryIndex({
                                                                 View IMEIs
                                                             </Button>
                                                         )}
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() =>
+                                                                openEditProduct(
+                                                                    product,
+                                                                )
+                                                            }
+                                                            className="h-7 px-2.5 text-xs"
+                                                        >
+                                                            <Pencil className="mr-1 size-3.5" />
+                                                            Edit
+                                                        </Button>
                                                         <Button
                                                             type="button"
                                                             size="sm"
@@ -974,37 +1225,22 @@ export default function InventoryIndex({
                             </div>
                         </div>
 
-                        {suppliers.length > 0 && (
-                            <div className="space-y-1.5">
-                                <Label>Supplier (Optional)</Label>
-                                <Select
-                                    value={productForm.data.supplier_id}
-                                    onValueChange={(value) =>
-                                        productForm.setData(
-                                            'supplier_id',
-                                            value,
-                                        )
-                                    }
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select supplier..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {suppliers.map((sup) => (
-                                            <SelectItem
-                                                key={sup.id}
-                                                value={String(sup.id)}
-                                            >
-                                                {sup.name}
-                                                {sup.company_name
-                                                    ? ` (${sup.company_name})`
-                                                    : ''}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        )}
+                        <OptionalSupplierFields
+                            idPrefix="add_prod"
+                            suppliers={supplierOptions}
+                            supplierId={productForm.data.supplier_id}
+                            invoiceNo={productForm.data.purchase_invoice_no}
+                            onSupplierChange={(value) =>
+                                productForm.setData('supplier_id', value)
+                            }
+                            onInvoiceChange={(value) =>
+                                productForm.setData(
+                                    'purchase_invoice_no',
+                                    value,
+                                )
+                            }
+                            onQuickAddClick={() => setQuickAddTarget('product')}
+                        />
 
                         {productForm.data.tracking_type === 'sku' ? (
                             <div className="space-y-1.5">
@@ -1205,6 +1441,23 @@ export default function InventoryIndex({
                     </DialogHeader>
 
                     <form onSubmit={handleRestockSubmit} className="space-y-4">
+                        <OptionalSupplierFields
+                            idPrefix="restock"
+                            suppliers={supplierOptions}
+                            supplierId={restockForm.data.supplier_id}
+                            invoiceNo={restockForm.data.purchase_invoice_no}
+                            onSupplierChange={(value) =>
+                                restockForm.setData('supplier_id', value)
+                            }
+                            onInvoiceChange={(value) =>
+                                restockForm.setData(
+                                    'purchase_invoice_no',
+                                    value,
+                                )
+                            }
+                            onQuickAddClick={() => setQuickAddTarget('restock')}
+                        />
+
                         {addStockProduct?.tracking_type === 'sku' ? (
                             <div className="space-y-1.5">
                                 <Label htmlFor="restock_qty">
@@ -1364,26 +1617,26 @@ export default function InventoryIndex({
                 open={selectedProductForImeis !== null}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setSelectedProductForImeis(null);
+                        setSelectedImeiProductId(null);
                     }
                 }}
             >
-                <DialogContent className="border-slate-200 bg-white text-slate-950 sm:max-w-3xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+                <DialogContent className="border-slate-200 bg-white text-slate-950 sm:max-w-4xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
                     <DialogHeader>
                         <DialogTitle>
                             Serialized IMEI Units —{' '}
                             {selectedProductForImeis?.name}
                         </DialogTitle>
                         <DialogDescription className="text-slate-500 dark:text-slate-400">
-                            Individual handsets in stock, stock age, and 1-click
-                            branch transfer.
+                            View individual handset details, edit
+                            IMEI/pricing/status, or transfer to another branch.
                         </DialogDescription>
                     </DialogHeader>
 
                     {selectedProductForImeis &&
                     selectedProductForImeis.imei_units.length === 0 ? (
                         <div className="py-10 text-center text-sm text-slate-500">
-                            No in-stock IMEI units for this model right now.
+                            No IMEI units logged for this model yet.
                         </div>
                     ) : (
                         <div className="max-h-96 overflow-x-auto overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800">
@@ -1391,17 +1644,25 @@ export default function InventoryIndex({
                                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-950">
                                     <tr>
                                         <th className="px-3.5 py-2.5">
-                                            IMEI 1 / 2
+                                            IMEI 1 / 2 &amp; S/N
                                         </th>
                                         <th className="px-3.5 py-2.5">
                                             Variant
                                         </th>
-                                        <th className="px-3.5 py-2.5">Age</th>
+                                        <th className="px-3.5 py-2.5">
+                                            Supplier
+                                        </th>
+                                        <th className="px-3.5 py-2.5">
+                                            Buy / Sell
+                                        </th>
+                                        <th className="px-3.5 py-2.5">
+                                            Purchased &amp; Age
+                                        </th>
                                         <th className="px-3.5 py-2.5">
                                             Status
                                         </th>
                                         <th className="px-3.5 py-2.5 text-right">
-                                            Transfer
+                                            Actions
                                         </th>
                                     </tr>
                                 </thead>
@@ -1415,27 +1676,67 @@ export default function InventoryIndex({
                                                     </div>
                                                     {unit.imei_2 && (
                                                         <div className="text-[11px] text-slate-500">
+                                                            IMEI 2:{' '}
                                                             {unit.imei_2}
+                                                        </div>
+                                                    )}
+                                                    {unit.serial_number && (
+                                                        <div className="text-[11px] text-slate-500">
+                                                            S/N:{' '}
+                                                            {unit.serial_number}
                                                         </div>
                                                     )}
                                                 </td>
                                                 <td className="px-3.5 py-2.5">
-                                                    <div>
+                                                    <div className="font-medium">
                                                         {unit.ram_storage ??
                                                             'Standard'}
                                                     </div>
                                                     <div className="text-[11px] text-slate-500">
                                                         {unit.color ?? '—'} •{' '}
-                                                        {unit.condition_label}
+                                                        {unit.condition_label} •{' '}
+                                                        {unit.warranty_months}m
+                                                        war.
+                                                    </div>
+                                                </td>
+                                                <td className="px-3.5 py-2.5">
+                                                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                                                        {unit.supplier_company ??
+                                                            unit.supplier_name ??
+                                                            'Direct / N/A'}
+                                                    </div>
+                                                    {unit.purchase_invoice_no && (
+                                                        <div className="font-mono text-[11px] text-slate-500">
+                                                            Inv:{' '}
+                                                            {
+                                                                unit.purchase_invoice_no
+                                                            }
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="px-3.5 py-2.5 tabular-nums">
+                                                    <div className="font-semibold">
+                                                        {formatInr(
+                                                            unit.selling_price,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500">
+                                                        Buy:{' '}
+                                                        {formatInr(
+                                                            unit.purchase_price,
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td className="px-3.5 py-2.5 tabular-nums">
+                                                    <div className="text-[11px] text-slate-500">
+                                                        {unit.purchased_at}
+                                                    </div>
                                                     <Badge
                                                         variant="outline"
                                                         className={
                                                             unit.is_dead_stock
-                                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
-                                                                : 'border-slate-200 dark:border-slate-700'
+                                                                ? 'mt-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                                                : 'mt-1 border-slate-200 dark:border-slate-700'
                                                         }
                                                     >
                                                         {unit.age_days} days
@@ -1444,38 +1745,65 @@ export default function InventoryIndex({
                                                 <td className="px-3.5 py-2.5">
                                                     <Badge
                                                         variant="outline"
-                                                        className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                                                        className={
+                                                            unit.status ===
+                                                            'in_stock'
+                                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                                                : unit.status ===
+                                                                    'rma_defective'
+                                                                  ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
+                                                                  : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                                                        }
                                                     >
                                                         <CheckCircle2 className="mr-1 size-3" />
                                                         {unit.status_label}
                                                     </Badge>
                                                 </td>
                                                 <td className="px-3.5 py-2.5 text-right">
-                                                    {otherBranches.length >
-                                                    0 ? (
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() =>
-                                                                setTransferringUnit(
-                                                                    {
-                                                                        unit,
-                                                                        productName:
-                                                                            selectedProductForImeis.name,
-                                                                    },
-                                                                )
-                                                            }
-                                                            className="h-7 px-2 text-xs"
-                                                        >
-                                                            <ArrowLeftRight className="mr-1 size-3" />
-                                                            Transfer to Branch
-                                                        </Button>
-                                                    ) : (
-                                                        <span className="text-[11px] text-slate-400">
-                                                            Single branch
-                                                        </span>
-                                                    )}
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        {unit.status !==
+                                                            'sold' &&
+                                                            unit.status !==
+                                                                'in_transfer' && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        openEditImeiUnit(
+                                                                            unit,
+                                                                        )
+                                                                    }
+                                                                    className="h-7 px-2 text-xs"
+                                                                >
+                                                                    <Pencil className="mr-1 size-3" />
+                                                                    Edit
+                                                                </Button>
+                                                            )}
+                                                        {otherBranches.length >
+                                                            0 &&
+                                                            unit.status ===
+                                                                'in_stock' && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        setTransferringUnit(
+                                                                            {
+                                                                                unit,
+                                                                                productName:
+                                                                                    selectedProductForImeis.name,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                    className="h-7 px-2 text-xs"
+                                                                >
+                                                                    <ArrowLeftRight className="mr-1 size-3" />
+                                                                    Transfer
+                                                                </Button>
+                                                            )}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ),
@@ -1484,6 +1812,553 @@ export default function InventoryIndex({
                             </table>
                         </div>
                     )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Edit Catalog Product Dialog */}
+            <Dialog
+                open={editingProduct !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setEditingProduct(null);
+                    }
+                }}
+            >
+                <DialogContent className="border-slate-200 bg-white text-slate-950 sm:max-w-lg dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Edit Product — {editingProduct?.name}
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
+                            Update SKU metadata, HSN/GST rate, pricing, and
+                            low-stock threshold.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form
+                        onSubmit={handleEditProductSubmit}
+                        className="space-y-4"
+                    >
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_name">
+                                    Product Name
+                                </Label>
+                                <Input
+                                    id="edit_prod_name"
+                                    value={editProductForm.data.name}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'name',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_brand">Brand</Label>
+                                <Input
+                                    id="edit_prod_brand"
+                                    value={editProductForm.data.brand}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'brand',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <Label>Category</Label>
+                                <Select
+                                    value={editProductForm.data.category}
+                                    onValueChange={(value) =>
+                                        editProductForm.setData(
+                                            'category',
+                                            value,
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="new_phone">
+                                            New Phone
+                                        </SelectItem>
+                                        <SelectItem value="used_phone">
+                                            Used Phone
+                                        </SelectItem>
+                                        <SelectItem value="accessory">
+                                            Accessory
+                                        </SelectItem>
+                                        <SelectItem value="spare_part">
+                                            Spare Part
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_sku">SKU Code</Label>
+                                <Input
+                                    id="edit_prod_sku"
+                                    value={editProductForm.data.sku_code}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'sku_code',
+                                            e.target.value.toUpperCase(),
+                                        )
+                                    }
+                                    className="font-mono uppercase"
+                                    required
+                                />
+                                {editProductForm.errors.sku_code && (
+                                    <p className="text-xs text-rose-600">
+                                        {editProductForm.errors.sku_code}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_hsn">HSN Code</Label>
+                                <Input
+                                    id="edit_prod_hsn"
+                                    value={editProductForm.data.hsn_code}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'hsn_code',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_buy">
+                                    Purchase (₹)
+                                </Label>
+                                <Input
+                                    id="edit_prod_buy"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editProductForm.data.purchase_price}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'purchase_price',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_sell">
+                                    Selling (₹)
+                                </Label>
+                                <Input
+                                    id="edit_prod_sell"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editProductForm.data.selling_price}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'selling_price',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_gst">GST %</Label>
+                                <Input
+                                    id="edit_prod_gst"
+                                    type="number"
+                                    min="0"
+                                    max="28"
+                                    value={editProductForm.data.gst_rate}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'gst_rate',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_alert">
+                                    Min Alert
+                                </Label>
+                                <Input
+                                    id="edit_prod_alert"
+                                    type="number"
+                                    min="0"
+                                    value={editProductForm.data.min_stock_alert}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'min_stock_alert',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        {editingProduct?.tracking_type === 'sku' && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_prod_qty">
+                                    Stock Quantity
+                                </Label>
+                                <Input
+                                    id="edit_prod_qty"
+                                    type="number"
+                                    min="0"
+                                    value={editProductForm.data.stock_quantity}
+                                    onChange={(e) =>
+                                        editProductForm.setData(
+                                            'stock_quantity',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                        )}
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setEditingProduct(null)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={editProductForm.processing}
+                                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                            >
+                                Save Changes
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Edit Individual IMEI Unit Dialog */}
+            <Dialog
+                open={editingImeiUnit !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setEditingImeiUnit(null);
+                    }
+                }}
+            >
+                <DialogContent className="border-slate-200 bg-white text-slate-950 sm:max-w-lg dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+                    <DialogHeader>
+                        <DialogTitle>Edit IMEI Unit Details</DialogTitle>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
+                            Update serial details, pricing, warranty, supplier,
+                            or handset stock status.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleEditImeiSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_1">
+                                    IMEI 1 (15 Digits)
+                                </Label>
+                                <Input
+                                    id="edit_imei_1"
+                                    value={editImeiForm.data.imei_1}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'imei_1',
+                                            e.target.value.replace(/\D/g, ''),
+                                        )
+                                    }
+                                    maxLength={15}
+                                    className="font-mono"
+                                    required
+                                />
+                                {editImeiForm.errors.imei_1 && (
+                                    <p className="text-xs text-rose-600">
+                                        {editImeiForm.errors.imei_1}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_2">
+                                    IMEI 2 (Optional)
+                                </Label>
+                                <Input
+                                    id="edit_imei_2"
+                                    value={editImeiForm.data.imei_2}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'imei_2',
+                                            e.target.value.replace(/\D/g, ''),
+                                        )
+                                    }
+                                    maxLength={15}
+                                    className="font-mono"
+                                />
+                                {editImeiForm.errors.imei_2 && (
+                                    <p className="text-xs text-rose-600">
+                                        {editImeiForm.errors.imei_2}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_sn">Serial Number</Label>
+                                <Input
+                                    id="edit_sn"
+                                    value={editImeiForm.data.serial_number}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'serial_number',
+                                            e.target.value,
+                                        )
+                                    }
+                                    className="font-mono"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_color">Color</Label>
+                                <Input
+                                    id="edit_color"
+                                    value={editImeiForm.data.color}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'color',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_ram">RAM / Storage</Label>
+                                <Input
+                                    id="edit_ram"
+                                    value={editImeiForm.data.ram_storage}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'ram_storage',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_buy">Buy (₹)</Label>
+                                <Input
+                                    id="edit_imei_buy"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editImeiForm.data.purchase_price}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'purchase_price',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_sell">Sell (₹)</Label>
+                                <Input
+                                    id="edit_imei_sell"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editImeiForm.data.selling_price}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'selling_price',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_warranty">
+                                    Warranty (m)
+                                </Label>
+                                <Input
+                                    id="edit_imei_warranty"
+                                    type="number"
+                                    min="0"
+                                    max="60"
+                                    value={editImeiForm.data.warranty_months}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'warranty_months',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit_imei_date">
+                                    Purchase Date
+                                </Label>
+                                <Input
+                                    id="edit_imei_date"
+                                    type="date"
+                                    value={editImeiForm.data.purchased_at}
+                                    onChange={(e) =>
+                                        editImeiForm.setData(
+                                            'purchased_at',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <Label>Condition</Label>
+                                <Select
+                                    value={editImeiForm.data.condition}
+                                    onValueChange={(value) =>
+                                        editImeiForm.setData('condition', value)
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="brand_new">
+                                            Brand New
+                                        </SelectItem>
+                                        <SelectItem value="open_box">
+                                            Open Box
+                                        </SelectItem>
+                                        <SelectItem value="used_grade_a">
+                                            Used Grade A
+                                        </SelectItem>
+                                        <SelectItem value="used_grade_b">
+                                            Used Grade B
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Status</Label>
+                                <Select
+                                    value={editImeiForm.data.status}
+                                    onValueChange={(value) =>
+                                        editImeiForm.setData('status', value)
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="in_stock">
+                                            In Stock
+                                        </SelectItem>
+                                        <SelectItem value="reserved">
+                                            Reserved
+                                        </SelectItem>
+                                        <SelectItem value="rma_defective">
+                                            RMA / Defective
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Supplier</Label>
+                                <Select
+                                    value={
+                                        editImeiForm.data.supplier_id || 'none'
+                                    }
+                                    onValueChange={(value) =>
+                                        editImeiForm.setData(
+                                            'supplier_id',
+                                            value === 'none' ? '' : value,
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Direct" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">
+                                            Direct / None
+                                        </SelectItem>
+                                        {supplierOptions.map((sup) => (
+                                            <SelectItem
+                                                key={sup.id}
+                                                value={String(sup.id)}
+                                            >
+                                                {sup.company_name
+                                                    ? `${sup.company_name} — ${sup.name}`
+                                                    : sup.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit_imei_invoice">
+                                Purchase Invoice / Bill No.
+                            </Label>
+                            <Input
+                                id="edit_imei_invoice"
+                                value={editImeiForm.data.purchase_invoice_no}
+                                onChange={(e) =>
+                                    editImeiForm.setData(
+                                        'purchase_invoice_no',
+                                        e.target.value,
+                                    )
+                                }
+                                placeholder="e.g., INV-2026-441"
+                            />
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setEditingImeiUnit(null)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={editImeiForm.processing}
+                                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                            >
+                                Save IMEI Details
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
 
@@ -1561,6 +2436,204 @@ export default function InventoryIndex({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            {/* Excel Import Modal with Plan-Wise Monthly Quota */}
+            <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+                <DialogContent className="border-slate-200 bg-white text-slate-950 sm:max-w-xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <FileSpreadsheet className="size-4 text-emerald-600 dark:text-emerald-400" />
+                            Import Inventory from Excel
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
+                            Upload an `.xlsx` or `.csv` file to batch import
+                            products, serialized IMEIs, and bulk SKU stock.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {/* Quota Banner */}
+                    <div
+                        className={cn(
+                            'flex flex-col justify-between gap-2 rounded-xl border p-3.5 text-xs sm:flex-row sm:items-center',
+                            importQuota.is_unlimited
+                                ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'
+                                : importQuota.can_import
+                                  ? 'border-indigo-200 bg-indigo-50/70 text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200'
+                                  : 'border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
+                        )}
+                    >
+                        <div>
+                            <p className="font-semibold">
+                                {importQuota.is_unlimited
+                                    ? `${importQuota.plan_name} — Unlimited Monthly Imports`
+                                    : `${importQuota.plan_name} — ${importQuota.used} / ${importQuota.limit} Import Used This Month`}
+                            </p>
+                            <p className="mt-0.5 text-[11px] opacity-85">
+                                {importQuota.is_unlimited
+                                    ? 'Import unlimited IMEI & accessory sheets anytime.'
+                                    : importQuota.can_import
+                                      ? `${importQuota.remaining} import remaining before ${importQuota.resets_at}. Upgrade to Multi-Branch Enterprise for unlimited imports.`
+                                      : `Monthly limit reached. Resets on ${importQuota.resets_at} or upgrade to Multi-Branch Enterprise for unlimited imports.`}
+                            </p>
+                        </div>
+                        <a
+                            href={importTemplateRoute.url()}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-current/20 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-white dark:bg-slate-950/60 dark:text-white"
+                        >
+                            <Download className="size-3.5" />
+                            Template (.xlsx)
+                        </a>
+                    </div>
+
+                    <form
+                        onSubmit={handleExcelImportSubmit}
+                        className="space-y-4"
+                    >
+                        {(importForm.errors.file ||
+                            (
+                                importForm.errors as Record<
+                                    string,
+                                    string | undefined
+                                >
+                            ).import_limit) && (
+                            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                                {importForm.errors.file ??
+                                    (
+                                        importForm.errors as Record<
+                                            string,
+                                            string | undefined
+                                        >
+                                    ).import_limit}
+                            </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="excel_file">
+                                Spreadsheet File (.xlsx or .csv)
+                            </Label>
+                            <Input
+                                id="excel_file"
+                                type="file"
+                                accept=".xlsx,.csv"
+                                disabled={!importQuota.can_import}
+                                onChange={(e) =>
+                                    importForm.setData(
+                                        'file',
+                                        e.target.files?.[0] ?? null,
+                                    )
+                                }
+                                className="cursor-pointer border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+                            />
+                        </div>
+
+                        {supplierOptions.length > 0 && (
+                            <div className="space-y-1.5">
+                                <Label>Default Supplier (Optional)</Label>
+                                <Select
+                                    value={importForm.data.supplier_id}
+                                    onValueChange={(value) =>
+                                        importForm.setData('supplier_id', value)
+                                    }
+                                    disabled={!importQuota.can_import}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Assign supplier to imported IMEIs..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {supplierOptions.map((sup) => (
+                                            <SelectItem
+                                                key={sup.id}
+                                                value={String(sup.id)}
+                                            >
+                                                {sup.company_name
+                                                    ? `${sup.company_name} — ${sup.name}`
+                                                    : sup.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                        {recentImports.length > 0 && (
+                            <div className="space-y-1.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+                                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    Recent Imports
+                                </p>
+                                <div className="max-h-32 space-y-1.5 overflow-y-auto">
+                                    {recentImports.map((imp) => (
+                                        <div
+                                            key={imp.id}
+                                            className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/60"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium">
+                                                    {imp.file_name}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500">
+                                                    {imp.imei_units_imported}{' '}
+                                                    IMEIs •{' '}
+                                                    {imp.sku_units_imported}{' '}
+                                                    SKUs • {imp.created_at}
+                                                </p>
+                                            </div>
+                                            <Badge variant="secondary">
+                                                {imp.rows_processed} rows
+                                            </Badge>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setImportDialogOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={
+                                    !importQuota.can_import ||
+                                    !importForm.data.file ||
+                                    importForm.processing
+                                }
+                                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                            >
+                                <Upload className="mr-1.5 size-4" />
+                                Import Inventory
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <QuickAddSupplierModal
+                open={quickAddTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQuickAddTarget(null);
+                    }
+                }}
+                onCreated={(newSupplier) => {
+                    setAddedSuppliers((prev) => [...prev, newSupplier]);
+                    if (quickAddTarget === 'product') {
+                        productForm.setData(
+                            'supplier_id',
+                            String(newSupplier.id),
+                        );
+                    } else if (quickAddTarget === 'restock') {
+                        restockForm.setData(
+                            'supplier_id',
+                            String(newSupplier.id),
+                        );
+                    }
+                    setQuickAddTarget(null);
+                }}
+            />
         </>
     );
 }
